@@ -1,0 +1,157 @@
+# mock-smarty
+
+A real Spring Boot application (Kotlin, Java 25) standing in for the smarty services, with a real environment
+in Docker: PostgreSQL, Kafka and S3-compatible object storage. It is part of the cocoon repository, but builds
+and runs on its own.
+
+One codebase, several services: each instance runs with a **service profile** that makes it one of the smarty
+services, with its own name, port and database schema.
+
+| Service                    | Profile             | Port | Database schema     |
+|----------------------------|---------------------|------|---------------------|
+| `smarty-claims`            | `claims`            | 8081 | `claims`            |
+| `smarty-document-provider` | `document-provider` | 8082 | `document_provider` |
+| `smarty-integration`       | `integration`       | 8083 | `integration`       |
+
+## What runs where
+
+| Container  | Image                 | On your machine                                   | From other containers |
+|------------|-----------------------|---------------------------------------------------|-----------------------|
+| `smarty-claims`, `smarty-document-provider`, `smarty-integration` | built from this folder | http://localhost:8081, 8082, 8083 | `smarty-claims:8081`, … |
+| `postgres` | `postgres:18.6`       | `localhost:5432`, database / user / password `smarty` | `postgres:5432`   |
+| `kafka`    | `apache/kafka:4.4.0` (KRaft, no ZooKeeper) | `localhost:9092`             | `kafka:19092`         |
+| `rustfs`   | `rustfs/rustfs:1.0.4` (S3 API) | http://localhost:9000                    | `http://rustfs:9000`  |
+|            | RustFS console        | http://localhost:9001, login `smarty` / `smarty-secret` |                 |
+
+[RustFS](https://github.com/rustfs/rustfs) is an S3-compatible store and a drop-in replacement for MinIO,
+which no longer publishes container images. The application only uses the S3 API, so MinIO or AWS S3 work
+the same (set `MOCK_SMARTY_S3_ENDPOINT` and the credentials).
+
+## Prerequisites
+
+- Docker (Docker Desktop) running. Nothing else: the application is built inside Docker.
+- To build or run it outside Docker (IDE, `./gradlew`): a JDK 25. Gradle itself comes with the wrapper.
+- Ports 8081–8083, 5432, 9092, 9000 and 9001 free on your machine (stop a local PostgreSQL or Kafka first).
+
+## Run everything in Docker
+
+```bash
+cd mock-smarty
+docker compose up -d --build     # build the application image and start all containers
+docker compose ps                # all should be "running"; postgres, kafka and rustfs "healthy"
+curl localhost:8081/api/instance # {"name":"smarty-claims","port":8081}
+curl localhost:8082/api/instance # {"name":"smarty-document-provider","port":8082}
+curl localhost:8083/actuator/health
+```
+
+Logs: `docker compose logs -f smarty-claims` (or any other container name).
+
+After changing the code, `docker compose up -d --build` again rebuilds and restarts the application.
+
+## Run the application from the IDE
+
+Start only the environment, then run `MockSmartyApplication` from IntelliJ with a service profile (in the run
+configuration: *Active profiles* `claims`), or with Gradle:
+
+```bash
+docker compose up -d postgres kafka rustfs
+./gradlew bootRun --args='--spring.profiles.active=claims'      # http://localhost:8081
+```
+
+Each service has its own port, so all three can run from the IDE at the same time. Without a profile the
+application stops right away and says so. The hosts in `src/main/resources/application.yaml` point to the
+containers' ports on localhost. Stop the container of a service first if it is running
+(`docker compose stop smarty-claims`), since it uses the same port.
+
+## Services and profiles
+
+`src/main/resources/application.yaml` holds what all services share; `application-<profile>.yaml` makes an
+instance a particular service:
+
+```yaml
+# application-claims.yaml
+spring:
+  application:
+    name: smarty-claims        # service name: logs, Kafka consumer group, GET /api/instance
+server:
+  port: 8081
+mock-smarty:
+  database-schema: claims      # its schema and migrations (db/migration/claims)
+```
+
+In `compose.yaml` each service is a block that only picks its profile and publishes its port; the rest comes
+from the shared `x-mock-smarty` blocks:
+
+```yaml
+  smarty-claims:
+    <<: *mock-smarty
+    environment:
+      <<: *mock-smarty-environment
+      SPRING_PROFILES_ACTIVE: claims
+    ports: ["8081:8081"]
+```
+
+To add a service: a new `application-<profile>.yaml` (name, port, schema), a migration folder
+`src/main/resources/db/migration/<schema>` with a `V1__init.sql`, a block in `compose.yaml`, and the profile in
+`SERVICE_PROFILES` (`MockSmartyApplication.kt`).
+
+As the services start to differ in what they do (endpoints, Kafka listeners), switch components on with
+properties in the profile files (`@ConditionalOnBooleanProperty("mock-smarty.<feature>.enabled")`) rather
+than with `@Profile`: a profile then lists the features of its service, and the code doesn't depend on the
+service names.
+
+What a service takes from its environment (compose.yaml sets these to the container names):
+
+| Variable / property | Default | Meaning |
+|---------------------|---------|---------|
+| `SPRING_PROFILES_ACTIVE` | — (required) | service profile: `claims`, `document-provider` or `integration` |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/smarty` | database |
+| `SPRING_KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka |
+| `MOCK_SMARTY_S3_ENDPOINT` | `http://localhost:9000` | S3 API; credentials `MOCK_SMARTY_S3_ACCESS_KEY` / `MOCK_SMARTY_S3_SECRET_KEY` |
+| `MOCK_SMARTY_S3_BUCKET` | `claim-documents` | created on startup if missing |
+| `SERVER_PORT` | from the profile | to run a second copy of a service on another port |
+
+All services share the Kafka broker and the bucket. Each service is its own Kafka consumer group (its name).
+
+## Database
+
+One PostgreSQL database, `smarty`, with one schema per service, standing in for the separate databases of the
+real services. A service only uses its own schema: its connections, Flyway and Hibernate are set to it.
+
+Each schema is managed by Flyway, with its own migrations in `src/main/resources/db/migration/<schema>`
+(`V1__init.sql`, `V2__...`), applied when the service starts; Flyway creates the schema the first time.
+Hibernate only validates the schema against the entities.
+
+Connect with any client to `localhost:5432`, database `smarty`, user and password `smarty`, or:
+
+```bash
+docker compose exec postgres psql -U smarty smarty
+smarty=# \dn                          -- the schemas
+smarty=# \dt claims.*                 -- the tables of smarty-claims
+```
+
+## Kafka
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+  --topic <topic> --from-beginning
+```
+
+New topics get 3 partitions.
+
+## Stop and reset
+
+```bash
+docker compose down              # stop and remove the containers; data is kept
+docker compose down -v           # also delete the database and the stored files
+```
+
+## Build and test
+
+```bash
+./gradlew build                  # compile + tests
+```
+
+The tests cover the web layer only and need no containers; the whole application is tried with
+`docker compose up`.

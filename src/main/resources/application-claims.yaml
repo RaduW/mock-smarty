@@ -1,0 +1,8 @@
+# smarty-claims: Claim intake and lifecycle.
+spring:
+  application:
+    name: smarty-claims
+server:
+  port: 8081
+mock-smarty:
+  database-schema: claims     # migrations in src/main/resources/db/migration/claims

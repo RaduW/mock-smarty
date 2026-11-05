@@ -1,0 +1,8 @@
+# smarty-document-provider: Stores and serves claim documents.
+spring:
+  application:
+    name: smarty-document-provider
+server:
+  port: 8082
+mock-smarty:
+  database-schema: document_provider     # migrations in src/main/resources/db/migration/document_provider

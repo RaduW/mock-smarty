@@ -1,0 +1,8 @@
+# smarty-integration: Connects smarty to external systems.
+spring:
+  application:
+    name: smarty-integration
+server:
+  port: 8083
+mock-smarty:
+  database-schema: integration     # migrations in src/main/resources/db/migration/integration

@@ -1,0 +1,48 @@
+# Shared configuration. Every instance runs with one profile that makes it a service of smarty
+# (application-<profile>.yaml): claims, document-provider or integration. The profile sets the service name,
+# the port and the database schema; without a profile the application doesn't start.
+#
+# The hosts are for running from the IDE against the containers of compose.yaml (ports published on
+# localhost); in Docker, compose.yaml overrides them with environment variables.
+spring:
+  application:
+    name: mock-smarty          # each profile sets its service name
+  datasource:
+    url: jdbc:postgresql://localhost:5432/smarty
+    username: smarty
+    password: smarty
+    hikari:
+      schema: ${mock-smarty.database-schema}      # search_path of every connection
+  flyway:
+    # One database, one schema per service: each service only sees and migrates its own schema.
+    schemas: ${mock-smarty.database-schema}       # created if missing
+    default-schema: ${mock-smarty.database-schema}
+    locations: classpath:db/migration/${mock-smarty.database-schema}
+  jpa:
+    hibernate:
+      ddl-auto: validate      # the schema comes from the Flyway migrations
+    open-in-view: false
+    properties:
+      hibernate:
+        default_schema: ${mock-smarty.database-schema}
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: ${spring.application.name}       # one consumer group per service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+
+mock-smarty:
+  # Name of this instance (the service name of its profile).
+  instance-name: ${spring.application.name}
+  # database-schema: set by the profile
+  s3:
+    endpoint: http://localhost:9000
+    region: eu-central-1     # RustFS ignores it, the AWS SDK needs one
+    access-key: smarty
+    secret-key: smarty-secret
+    bucket: claim-documents
