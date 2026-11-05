@@ -118,9 +118,20 @@ All services share the Kafka broker and the bucket. Each service is its own Kafk
 One PostgreSQL database, `smarty`, with one schema per service, standing in for the separate databases of the
 real services. A service only uses its own schema: its connections, Flyway and Hibernate are set to it.
 
-Each schema is managed by Flyway, with its own migrations in `src/main/resources/db/migration/<schema>`
-(`V1__init.sql`, `V2__...`), applied when the service starts; Flyway creates the schema the first time.
-Hibernate only validates the schema against the entities.
+Each schema is managed by Flyway, with its own migrations in `src/main/resources/db/migration/<schema>`,
+applied when the service starts; Flyway creates the schema the first time. Hibernate only validates the
+schema against the entities.
+
+| Schema | Tables | Migrations |
+|--------|--------|------------|
+| `claims` | `clients`, `policies` (of a client), `claims` (on a policy) | `V2__create_tables.sql`, `V3__sample_data.sql`: 12 clients, 20 policies, 60 claims |
+| `document_provider` | `documents`: claim documents, the files being in the S3 bucket | 45 documents |
+| `integration` | `nexa`: messages with the claims-handling partner Nexa; `dms`: documents handed to the document management system; `poss`: policies synchronised with the policy system POSS | 40 / 30 / 20 rows |
+
+Every table has `created_at` and `last_modified_at`; a trigger sets `last_modified_at` on every update.
+References across services (a claim number in `documents`, a policy number in `poss`) are plain columns, no
+foreign keys, as between separate databases. The sample data is made up; it is applied once, like any
+migration (`just reset` and a restart bring it back to the original state).
 
 Connect with any client to `localhost:5432`, database `smarty`, user and password `smarty`, or:
 
