@@ -18,6 +18,12 @@ spring:
     schemas: ${mock-smarty.database-schema}       # created if missing
     default-schema: ${mock-smarty.database-schema}
     locations: classpath:db/migration/${mock-smarty.database-schema}
+  data:
+    jpa:
+      repositories:
+        # Each service enables only its own repositories (and entities): see claims/ClaimsConfig.kt and
+        # documents/DocumentsConfig.kt; scanning all of them would fail validation against its schema.
+        enabled: false
   jpa:
     hibernate:
       ddl-auto: validate      # the schema comes from the Flyway migrations
@@ -25,6 +31,13 @@ spring:
     properties:
       hibernate:
         default_schema: ${mock-smarty.database-schema}
+  mvc:
+    problemdetails:
+      enabled: true           # errors as RFC 9457 problem JSON (detail says what went wrong)
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
   kafka:
     bootstrap-servers: localhost:9092
     consumer:

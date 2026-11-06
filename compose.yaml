@@ -41,6 +41,7 @@ services:
     environment:
       <<: *mock-smarty-environment
       SPRING_PROFILES_ACTIVE: document-provider
+      MOCK_SMARTY_DOCUMENTS_CLAIMS_URL: http://smarty-claims:8081
     ports: ["8082:8082"]
 
   smarty-integration:
@@ -48,6 +49,8 @@ services:
     environment:
       <<: *mock-smarty-environment
       SPRING_PROFILES_ACTIVE: integration
+      MOCK_SMARTY_INTEGRATION_CLAIMS_URL: http://smarty-claims:8081
+      MOCK_SMARTY_INTEGRATION_DOCUMENTS_URL: http://smarty-document-provider:8082
     ports: ["8083:8083"]
 
   # ---- infrastructure ----

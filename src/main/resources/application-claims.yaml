@@ -6,3 +6,5 @@ server:
   port: 8081
 mock-smarty:
   database-schema: claims     # migrations in src/main/resources/db/migration/claims
+  claims:
+    enabled: true             # clients, policies and claims: /api/clients, /api/policies, /api/claims

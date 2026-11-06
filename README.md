@@ -113,6 +113,58 @@ What a service takes from its environment (compose.yaml sets these to the contai
 
 All services share the Kafka broker and the bucket. Each service is its own Kafka consumer group (its name).
 
+## HTTP API
+
+Each service has only its own endpoints (switched on by its profile: `mock-smarty.<feature>.enabled`). Errors
+are problem JSON (`detail` says what went wrong; validation errors also list the fields in `errors`).
+
+**smarty-claims** (8081)
+
+| Endpoint | |
+|----------|---|
+| `GET /api/clients?page=0&size=20`, `GET /api/clients/{clientNumber}` | clients, newest first |
+| `POST /api/clients`, `PUT /api/clients/{clientNumber}` | create (number assigned, e.g. `C-00013`), change |
+| `GET /api/clients/{clientNumber}/policies` | a client's policies |
+| `POST /api/policies`, `GET /api/policies/{policyNumber}` | create a policy for a client (claims are made on policies) |
+| `GET /api/claims?status=OPEN&page=0&size=20`, `GET /api/claims/{claimNumber}` | claims, newest first |
+| `POST /api/claims`, `PUT /api/claims/{claimNumber}` | create (OPEN, e.g. `CL-2026-112061`), change; send `version` from the claim read to get 409 if it changed meanwhile |
+| `POST /api/populate?clients=5&claims=20` | made-up clients (with one or two policies each) and claims |
+
+```bash
+curl -X POST localhost:8081/api/clients -H 'Content-Type: application/json' \
+  -d '{"firstName":"Eva","lastName":"Neu","birthDate":"1990-02-02","street":"Gasse 2","zipCode":"1010","city":"Wien"}'
+curl -X POST localhost:8081/api/policies -H 'Content-Type: application/json' \
+  -d '{"clientNumber":"C-00013","mandant":110,"product":"HOUSEHOLD","startDate":"2026-01-01","annualPremium":312.50}'
+curl -X POST localhost:8081/api/claims -H 'Content-Type: application/json' \
+  -d '{"policyNumber":"POL-0000021","lossDate":"2026-11-01","description":"Burst pipe","estimatedAmount":1800}'
+curl -X PUT localhost:8081/api/claims/CL-2026-112061 -H 'Content-Type: application/json' \
+  -d '{"status":"IN_REVIEW","lossDate":"2026-11-01","description":"Burst pipe","estimatedAmount":2100,"version":0}'
+```
+
+**smarty-document-provider** (8082): files in the bucket, descriptions in its schema; asks smarty-claims
+whether a claim exists (404 if not, 409 if it is REJECTED or PAID).
+
+| Endpoint | |
+|----------|---|
+| `POST /api/claims/{claimNumber}/documents` | upload (multipart: `file`, `documentType` PHOTO / POLICE_REPORT / INVOICE / REPAIR_ESTIMATE / MEDICAL_REPORT, optional `uploadedBy`) |
+| `GET /api/claims/{claimNumber}/documents` | a claim's documents, newest first |
+| `GET /api/documents/{id}`, `GET /api/documents/{id}/content` | a document's description, its file |
+| `POST /api/populate?documents=10` | made-up documents for recent open claims |
+
+```bash
+curl -X POST localhost:8082/api/claims/CL-2026-112061/documents -F file=@report.pdf -F documentType=POLICE_REPORT
+```
+
+**smarty-integration** (8083): the external systems are simulated (Nexa answers 503 now and then); claims and
+documents come from the other two services.
+
+| Endpoint | |
+|----------|---|
+| `POST /api/nexa/claims/{claimNumber}/report` | report a claim to Nexa: a CLAIM_REPORTED message, SENT or FAILED |
+| `GET /api/nexa/messages?claimNumber=…` | messages exchanged with Nexa |
+| `POST /api/dms/documents/{documentId}/archive` | archive a document in the DMS (409 if archived already) |
+| `GET /api/dms?claimNumber=…` | DMS entries |
+
 ## Database
 
 One PostgreSQL database, `smarty`, with one schema per service, standing in for the separate databases of the

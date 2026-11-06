@@ -6,3 +6,6 @@ server:
   port: 8082
 mock-smarty:
   database-schema: document_provider     # migrations in src/main/resources/db/migration/document_provider
+  documents:
+    enabled: true             # claim documents: /api/claims/{claimNumber}/documents, /api/documents
+    claims-url: http://localhost:8081    # smarty-claims (compose.yaml: http://smarty-claims:8081)

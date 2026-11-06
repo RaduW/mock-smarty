@@ -6,3 +6,7 @@ server:
   port: 8083
 mock-smarty:
   database-schema: integration     # migrations in src/main/resources/db/migration/integration
+  integration:
+    enabled: true             # Nexa messages and DMS archiving: /api/nexa, /api/dms
+    claims-url: http://localhost:8081       # smarty-claims (compose.yaml: http://smarty-claims:8081)
+    documents-url: http://localhost:8082    # smarty-document-provider (compose.yaml: http://smarty-document-provider:8082)
