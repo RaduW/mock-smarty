@@ -13,11 +13,11 @@ database, Kafka); `CLAUDE.md` holds the commands and working agreements.
   - `c147534` add mock services
   - `ce2c9c7` add some tables
   - `ee51a77` add some services on mock-smarty
-- The folder is removed from Cocoon (`git rm`, not committed yet there).
+- The folder is removed from Cocoon.
 - The reason: everything needed to build and run the mock-smarty servers in Docker lives in one repository
   that Cocoon, Vivarium and Mycelium all use.
 
-## What was added after the move (committed: "Set up mock-smarty as its own repository")
+## What was added after the move
 
 - `justfile`: `just up` / `env` / `down` / `reset` / `ps` / `logs` / `restart` / `run <profile>` / `build`
   (the mock-smarty recipes of Cocoon's justfile, now run from here).
@@ -54,12 +54,9 @@ endpoints. Changing any of them means changing the dependents too; say so first.
 
 ## Open points and ideas (nothing decided)
 
-- **Commits:** this repository's changes are committed (not pushed: there is no remote). Not
-  committed yet: the removal in Cocoon, and the justfile/doc changes in Vivarium and Mycelium. Commit only when
-  asked.
 - **Stale mentions in Vivarium:** `CLAUDE.md` (lines ~52–53, ~75), `docs/vivarium-plan.md` (line ~173,
   "stays in the Cocoon repository") and the comment on line 4 of `vivarium.yaml` still say mock-smarty is in
-  Cocoon. Left alone because those files had uncommitted work from another session.
+  Cocoon.
 - **`wal_level=logical`:** Mycelium keeps it in an override only because Cocoon was not to be changed. Now that
   mock-smarty is its own repository, it could go into `compose.yaml` here and the override could be dropped
   (needs a recreated postgres container). Ask first.
@@ -67,4 +64,3 @@ endpoints. Changing any of them means changing the dependents too; say so first.
   `~/dev/mock-smarty/logs/` when a service runs with e.g. `LOGGING_FILE_NAME=logs/claims.log
   LOGGING_STRUCTURED_FORMAT_FILE=ecs`. If wanted, `just run <profile>` could set that, and `logs/` would go
   into `.gitignore`.
-- **No remote** is configured for this repository yet.
