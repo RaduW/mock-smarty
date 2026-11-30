@@ -1,8 +1,8 @@
 # mock-smarty
 
 A real Spring Boot application (Kotlin, Java 25) standing in for the smarty services, with a real environment
-in Docker: PostgreSQL, Kafka and S3-compatible object storage. It is part of the cocoon repository, but builds
-and runs on its own.
+in Docker: PostgreSQL, Kafka and S3-compatible object storage. It is the system that Cocoon and Vivarium
+observe. Everything needed to build and run it is in this repository.
 
 One codebase, several services: each instance runs with a **service profile** that makes it one of the smarty
 services, with its own name, port and database schema.
@@ -17,7 +17,7 @@ services, with its own name, port and database schema.
 
 | Container  | Image                 | On your machine                                   | From other containers |
 |------------|-----------------------|---------------------------------------------------|-----------------------|
-| `smarty-claims`, `smarty-document-provider`, `smarty-integration` | built from this folder | http://localhost:8081, 8082, 8083 | `smarty-claims:8081`, … |
+| `smarty-claims`, `smarty-document-provider`, `smarty-integration` | built from this repository | http://localhost:8081, 8082, 8083 | `smarty-claims:8081`, … |
 | `postgres` | `postgres:18.6`       | `localhost:5432`, database / user / password `smarty` | `postgres:5432`   |
 | `kafka`    | `apache/kafka:4.4.0` (KRaft, no ZooKeeper) | `localhost:9092`             | `kafka:19092`         |
 | `rustfs`   | `rustfs/rustfs:1.0.4` (S3 API) | http://localhost:9000                    | `http://rustfs:9000`  |
@@ -30,13 +30,14 @@ the same (set `MOCK_SMARTY_S3_ENDPOINT` and the credentials).
 ## Prerequisites
 
 - Docker (Docker Desktop) running. Nothing else: the application is built inside Docker.
+- Optionally [just](https://github.com/casey/just): `just` lists shortcuts for the commands below (`just up`,
+  `just down`, `just run claims`, …).
 - To build or run it outside Docker (IDE, `./gradlew`): a JDK 25. Gradle itself comes with the wrapper.
 - Ports 8081–8083, 5432, 9092, 9000 and 9001 free on your machine (stop a local PostgreSQL or Kafka first).
 
 ## Run everything in Docker
 
 ```bash
-cd mock-smarty
 docker compose up -d --build     # build the application image and start all containers
 docker compose ps                # all should be "running"; postgres, kafka and rustfs "healthy"
 curl localhost:8081/api/instance # {"name":"smarty-claims","port":8081}
