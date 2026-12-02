@@ -65,4 +65,6 @@ need them:
   messages change the system, and only when the user presses ▶.
 - **Small and focused:** a study answers one question. Show only the events, rows and values that matter for
   each step, filtered by what the step created.
+- **One item expected, First view:** a query or events view meant to show a single row or event starts in
+  First view (`-- @view first` in SQL, `view: first` in an events block); lists stay in All.
 - Write for a developer who knows the domain but not this change: short sentences, the why before the how.

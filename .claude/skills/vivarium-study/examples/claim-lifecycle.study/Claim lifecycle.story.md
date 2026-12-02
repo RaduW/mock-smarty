@@ -56,6 +56,7 @@ else: hide
 
 ```sql
 -- @database smarty
+-- @view first
 select claim_number, status, loss_date, estimated_amount, version, created_at
 from claims.claims
 where claim_number = '{{claim}}'
@@ -88,6 +89,7 @@ after the change:
 
 ```sql
 -- @database smarty
+-- @view first
 select claim_number, status, version, last_modified_at
 from claims.claims
 where claim_number = '{{claim}}'
@@ -96,6 +98,7 @@ where claim_number = '{{claim}}'
 ```events
 show: $.type == "db" and $.operation == "UPDATE" and $..claim_number == "{{claim}}"
 else: hide
+view: first
 ```
 
 ## 3. A stale version is refused

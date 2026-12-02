@@ -31,6 +31,10 @@ order by last_modified desc
   Several `@bucket` lines are allowed (each its own table name: letters, digits, `_`, not starting with a
   digit); they can be joined.
 - A query has **either** one `@database` **or** `@bucket` lines, never both. Without a target it fails.
+- `-- @view first` shows the result as **one row**, a column per line, instead of a table. Use it whenever the
+  query is meant to return a single row: one claim by its number, a count, a summary. If the query returns
+  more rows after all, Vivarium shows the first with a warning sign (⚠ first of N rows), and the user can
+  switch to All. `-- @view all` (the default) shows the table.
 - Other comment lines are fine anywhere. A misspelt directive (`-- @databse`) is an error.
 
 ## On a database (PostgreSQL)
@@ -73,6 +77,7 @@ A ```sql block is a query in the story: read mode shows its result, Edit shows i
 ````markdown
 ```sql
 -- @database smarty
+-- @view first
 select id, claim_number, status, updated_at
 from claims.claims
 where claim_number = '{{claim}}'
@@ -89,6 +94,8 @@ where claim_number = '{{claim}}'
 
 - Show **state**: the rows a step changed, the objects a step stored. Filter on what the story's requests
   created (`{{claim}}`), so the result is about this run, not the whole table.
+- **One row expected** (filtered by a unique value, `limit 1`, an aggregate without `group by`): add
+  `-- @view first`, so it reads as a record, not as a one-line table.
 - Order newest first (`order by created_at desc`, `order by id desc`) when looking at what just happened.
 - One question per query; name the `.sql` file after the question ("Open claims of a client.sql").
 - Only use tables and columns you have seen: in the application's migrations or entities, or in Vivarium's

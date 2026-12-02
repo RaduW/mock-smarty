@@ -86,8 +86,11 @@ def check_query(sql: str, where: str, report: Report, targets: dict) -> None:
                 report.error(at, "write -- @bucket <table> = <store>/<bucket>[/<prefix>] (table: letters, digits, _)")
             else:
                 imports.append(bucket.groups())
+        elif name == "view":
+            if rest not in ("first", "all"):
+                report.error(at, "write -- @view first (one row, a column per line) or -- @view all")
         else:
-            report.error(at, f"unknown directive @{name}: use @database or @bucket")
+            report.error(at, f"unknown directive @{name}: use @database, @bucket or @view")
     if len(databases) > 1:
         report.error(where, "a query runs on one database: there is more than one -- @database")
     if databases and imports:

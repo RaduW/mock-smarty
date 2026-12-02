@@ -226,7 +226,9 @@ view: first|all         first: only the first shown event, an attribute per line
   - A name that can't be filled in stays as the literal text `{{claim}}`, so the rule matches nothing until
     the step that stores it has been run.
 - The list holds the events loaded in the browser (from the panel's start point). `view: first` shows the
-  earliest matching one.
+  earliest matching one, an attribute per line, with a warning sign (⚠ first of N events) when more match.
+  Use it when the rules should let exactly one event through (the COMPLETED call of one request, the one row
+  change of a step); keep the list for flows.
 - While reading, the person can change the rules. A change is written back into the block's text.
 
 ### Block examples

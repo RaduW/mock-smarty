@@ -92,6 +92,10 @@ responses panel.
   service, by the topic) says more than the whole event list. See
   [events-and-filters.md](events-and-filters.md).
 - **Show state with queries:** a ```` ```sql ```` block filtered by the values the story created.
+- **One thing expected, First view:** when a view should show a single item (the row a step created, the one
+  call or message a step caused), make it start in First view: `-- @view first` in a ```` ```sql ```` block,
+  `view: first` in an ```` ```events ```` block. It reads as a record, and a warning sign shows if there
+  are more after all. Keep All for lists (all calls of a flow, all rows of a client).
 - **Edge cases as their own sections:** "What if the client doesn't exist?" with the request and the expected
   error.
 - **End with what to try next:** a variation to run, a related query, open questions from the MR.
@@ -135,6 +139,7 @@ else: hide
 
 ```sql
 -- @database smarty
+-- @view first
 select id, claim_number, status from claims.claims where claim_number = '{{claim}}'
 ```
 
