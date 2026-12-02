@@ -1,0 +1,10 @@
+# Looking claims up, through Mycelium's proxy in front of the claims service.
+@claims = http://localhost:18081
+
+### The newest claims
+GET {{claims}}/api/claims
+Accept: application/json
+
+### One claim
+GET {{claims}}/api/claims/CL-2026-112001
+Accept: application/json

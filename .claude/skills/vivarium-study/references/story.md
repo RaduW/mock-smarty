@@ -1,0 +1,148 @@
+# Stories (`.story.md`)
+
+A story is markdown text with steps, read top to bottom by a person. The text explains; fenced code blocks
+make it runnable: requests and messages to send, and views on what happened. It's the heart of a study made
+by this skill: it guides the user through the feature, MR or test.
+
+Vivarium shows a story in **read mode** (blocks run: ▶ sends a request, views show events, rows, values) and
+**edit mode** (the text and the blocks' source). Everything below is written in the file as plain markdown.
+
+## Blocks
+
+| Fence | What it does in read mode | Reference |
+|---|---|---|
+| ```` ```http ```` | requests, each with ▶ to send it; the answer shows below | [http-files.md](http-files.md) |
+| ```` ```kafka ```` | Kafka messages, each with ▶ to send it | [kafka-files.md](kafka-files.md) |
+| ```` ```events ```` | a live event list, filtered by its rules | [events-and-filters.md](events-and-filters.md) |
+| ```` ```sql ```` | a query's result table (Edit shows its SQL) | [queries.md](queries.md) |
+| ```` ```context ```` | values from the story's context (below), as a tree | |
+
+Other fences (```` ```json ````, ```` ```kotlin ````, …) stay plain code: use them to quote code from the
+application, a payload, or an expected answer.
+
+## The story's context
+
+All http and kafka blocks of a story form **one request file**: they share variables, the environment,
+stored values and the answers of named requests. That's what connects steps.
+
+```http
+@claims = http://localhost:18081
+
+### Create a claim
+# @name create
+POST {{claims}}/api/claims
+Content-Type: application/json
+
+{ "clientId": 12, "lossDate": "2026-11-01" }
+
+> @claim = $.claimNumber
+```
+
+Later blocks use `{{claim}}`: in a request's URL, a Kafka key, an events rule, an SQL `where`.
+
+- **Variables** (`@name = value`) of any http or kafka block are the story's (a later definition wins).
+- **Stored values** (`> @name = $.path`) are set when that request's answer arrives, so the user must run
+  the steps in order. Say so in the text ("Run the request above first").
+- **Named answers:** a request named with `# @name create` (the line before its request line; a `###` title
+  doesn't name it) can be referenced after it was sent: `{{create.response.body.$.claimNumber}}`,
+  `{{create.response.status}}`, `{{create.response.headers.Location}}`. See [http-files.md](http-files.md).
+- **The environment** (`http-client.env.json`) is chosen in the story panel; a study opens with none chosen.
+  So define base URLs as `@variables` in the story's first http block, not only in the environment. Use the
+  environment file for values the user should switch (another host, another client).
+- Stored values belong to one file: a story and a `.http` file next to it don't share them.
+
+### ```context blocks
+
+One JSONPath per line into the context; read mode shows what each finds (or that it's not there yet).
+`#` starts a comment.
+
+````markdown
+```context
+# what the create request returned
+$.stored.claim
+$.answers.create.status
+$.answers.create.body
+```
+````
+
+The context, as these paths see it:
+
+| Path | |
+|---|---|
+| `$.variables.<name>` | every variable as it would be filled in now |
+| `$.stored.<name>` | values stored by `> @name = …` |
+| `$.answers.<name>.status` / `.headers` / `.body` | the last answer of a request named `# @name <name>` (body as JSON if it is JSON) |
+| `$.environment` | the chosen environment's name |
+| `$.environmentValues`, `$.fileVariables` | the environment's values, the `@variables` as written |
+
+Use them to show what a step returned, right after it, without making the user scroll through the HTTP
+responses panel.
+
+## Writing a good story
+
+- **Start with why:** a short paragraph saying what is explored (the feature, the MR, the ticket, the test)
+  and what the user will see. Link the MR or ticket if there is a URL.
+- **One step per section:** a heading, a sentence on what this step does and why, the block that does it, and
+  then the block that shows its effect (events, a query, context values). Then a sentence on what to look
+  for: "the `claims.claims` row goes from OPEN to APPROVED", "a ClaimStatusChanged message on
+  claims.claim-events".
+- **Reference the code:** quote the relevant lines of the change in a ```` ```kotlin ```` (etc.) block, or
+  name the class and method, so the user can connect what happens to the implementation.
+- **Make views specific:** an events block that shows only this step's events (filter by `{{claim}}`, by the
+  service, by the topic) says more than the whole event list. See
+  [events-and-filters.md](events-and-filters.md).
+- **Show state with queries:** a ```` ```sql ```` block filtered by the values the story created.
+- **Edge cases as their own sections:** "What if the client doesn't exist?" with the request and the expected
+  error.
+- **End with what to try next:** a variation to run, a related query, open questions from the MR.
+- Requests must reach the application **through Mycelium's HTTP proxy** (its listener ports), not the
+  service's own port, or their calls won't appear as events. See [environment.md](environment.md).
+- Don't invent endpoints, topics, tables or fields: take them from the code, the tests or the MR. Where a
+  value is a guess (an id that must exist), say so in the text.
+
+## Skeleton
+
+````markdown
+# Claim status changes (MR !1234)
+
+What this MR changes, in two sentences. What you'll do here and what you'll see.
+
+Run the steps in order: later ones use values from earlier answers.
+
+## 1. Create a claim
+
+`ClaimController.create` stores the claim and publishes `ClaimCreated`.
+
+```http
+@claims = http://localhost:18081
+
+### Create a claim
+# @name create
+POST {{claims}}/api/claims
+Content-Type: application/json
+
+{ "clientId": 12 }
+
+> @claim = $.claimNumber
+```
+
+What happened: the call, the row, the message.
+
+```events
+show: $..claimNumber == "{{claim}}"
+else: hide
+```
+
+```sql
+-- @database smarty
+select id, claim_number, status from claims.claims where claim_number = '{{claim}}'
+```
+
+## 2. Approve it
+
+…
+
+## Try next
+
+- …
+````
