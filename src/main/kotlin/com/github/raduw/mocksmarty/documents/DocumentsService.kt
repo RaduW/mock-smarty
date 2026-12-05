@@ -1,6 +1,9 @@
 package com.github.raduw.mocksmarty.documents
 
 import com.github.raduw.mocksmarty.MockSmartyProperties
+import com.github.raduw.mocksmarty.common.DocumentAdded
+import com.github.raduw.mocksmarty.common.MessageSender
+import com.github.raduw.mocksmarty.common.Topics
 import jakarta.persistence.EntityManager
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
@@ -41,7 +44,8 @@ class DocumentContent(val fileName: String, val contentType: String, val bytes: 
 
 /**
  * Claim documents: the file goes to the S3 bucket (`<claim number>/<document id>/<file name>`), its
- * description to table `documents`. Only for claims smarty-claims knows (asked over HTTP).
+ * description to table `documents`. Only for claims smarty-claims knows (asked over HTTP). Each upload is
+ * announced to smarty-claims on topic `document-added`, once stored.
  */
 @Service
 @ConditionalOnBooleanProperty(DOCUMENTS_ENABLED)
@@ -52,6 +56,7 @@ class DocumentsService(
     private val s3: S3Client,
     private val properties: MockSmartyProperties,
     private val entityManager: EntityManager,
+    private val messages: MessageSender,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -76,6 +81,10 @@ class DocumentsService(
         entityManager.persist(document)
         entityManager.flush()
         log.info("Stored {} ({} bytes) for claim {} as s3://{}/{}", fileName, bytes.size, claimNumber, bucket, key)
+        messages.sendAfterCommit(
+            Topics.DOCUMENT_ADDED, claimNumber,
+            DocumentAdded(id, claimNumber, type.name, fileName, contentType, bytes.size.toLong(), uploadedBy),
+        )
         return document.toDto()
     }
 

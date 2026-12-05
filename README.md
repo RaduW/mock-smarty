@@ -196,6 +196,18 @@ smarty=# \dt claims.*                 -- the tables of smarty-claims
 
 ## Kafka
 
+The services tell each other about documents. Messages are JSON, keyed by the claim number, with an
+`eventType` header (the message's name); topics and messages are in `common/Messages.kt`.
+
+| Topic | From → to | Message | When |
+|-------|-----------|---------|------|
+| `document-added` | smarty-document-provider → smarty-claims | `DocumentAdded`: `documentId`, `claimNumber`, `documentType`, `fileName`, `contentType`, `sizeBytes`, `uploadedBy` | a document was uploaded (also by `POST /api/populate`), once stored |
+| `document-modified` | smarty-claims → smarty-integration | `DocumentModified`: `claimNumber`, `claimStatus`, `documentId`, `documentType`, `fileName`, `change` (`ADDED`) | smarty-claims got a `document-added` for a claim it knows (unknown claims: a warning, nothing sent) |
+
+smarty-integration only logs what it got (`Claim CL-2026-112079: processed document report.txt
+(POLICE_REPORT, ADDED)`). The topics are created when the services start; each service reads with its own
+consumer group, from the earliest message the first time.
+
 ```bash
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
 docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \

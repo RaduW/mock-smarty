@@ -42,6 +42,7 @@ spring:
     bootstrap-servers: localhost:9092
     consumer:
       group-id: ${spring.application.name}       # one consumer group per service
+      auto-offset-reset: earliest                # a new group also gets the messages sent before it first started
 
 management:
   endpoints:
