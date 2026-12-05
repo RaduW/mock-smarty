@@ -208,7 +208,8 @@ show: <expression>      events it matches are shown
 hide: <expression>      events it matches are hidden
 # show: <expression>    a rule switched off (also # hide:); the reader can switch it on
 else: show|hide         what happens to events no rule matches (default: show)
-view: first|all         first: only the first shown event, an attribute per line (default: all)
+view: first|all|table   first: only the first shown event, an attribute per line; table: a table (default: all)
+column: <name> = <path> a column of the table: its name, and a JSONPath into the event (in order)
 # any other text        a comment
 ```
 
@@ -230,6 +231,37 @@ view: first|all         first: only the first shown event, an attribute per line
   Use it when the rules should let exactly one event through (the COMPLETED call of one request, the one row
   change of a step); keep the list for flows.
 - While reading, the person can change the rules. A change is written back into the block's text.
+
+### Tables: `view: table` and `column:` lines
+
+A table shows the events the rules let through, one row each: the time first, then one column per `column:`
+line, in order. Use it to compare the same fields across many events (statuses of a flow's calls, the claim
+numbers on a topic, the rows a step changed).
+
+````markdown
+```events
+show: $.type == "http" and $.phase == "COMPLETED" and $.source == "smarty-claims"
+else: hide
+view: table
+column: Method = $.method
+column: Path = $.url
+column: Status = $.status
+column: Claim = $.responseBody.claimNumber
+column: Took (ms) = $.durationMs
+```
+````
+
+- **A column** is `column: <name> = <JSONPath>`: the name is everything before the ` = $`, the path the same
+  JSONPath the filters use (`$.status`, `$..claimNumber`, `$.after.status`). `{{name}}` works in it as in
+  rules.
+- **Cells,** by what the path finds: nothing → empty; a number → bold; a string → italic, coloured; `true`/`false` →
+  bold; `null` → a dimmed `null`; an object or array → formatted JSON. Several matches (`$..claimNumber`)
+  show as an array; pick a narrower path for one value.
+- **Choose columns that apply to the rows:** filter to one kind of event (`$.type == "db"` and one table, the
+  COMPLETED calls of one service) so every column means something in every row; a column that finds nothing
+  in most rows is noise.
+- Keep it to a few columns (3–6). Big objects (`$.responseBody`) make tall rows: prefer a field inside them.
+- `column:` lines are kept when the view is `all` or `first`; switching back to `table` shows them again.
 
 ### Block examples
 

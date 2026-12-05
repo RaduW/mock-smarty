@@ -30,7 +30,10 @@ STORED_DEF = re.compile(r"^\s*>\s*@([\w-]+)\s*=", re.M)
 NAMED = re.compile(r"^\s*(?:#|//)\s*@name\s+([\w-]+)\s*$", re.M)
 METHOD = re.compile(r"^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S", re.M)
 LOWER_METHOD = re.compile(r"^(get|post|put|patch|delete|head|options)\s+\S", re.M)
-EVENTS_LINE = re.compile(r"^(#\s*)?(show|hide)\s*:\s*\S|^else\s*:\s*(show|hide)\s*$|^view\s*:\s*(first|all)\s*$")
+EVENTS_LINE = re.compile(
+    r"^(#\s*)?(show|hide)\s*:\s*\S|^else\s*:\s*(show|hide)\s*$|^view\s*:\s*(first|all|table)\s*$"
+    r"|^column\s*:\s*\S.*?\s*=\s*\$"
+)
 BUILT_INS = {"$uuid", "$timestamp", "$isoTimestamp", "$randomInt"}
 FILE_LINE = re.compile(r"^<\s+(\S(?:.*\S)?)\s*$", re.M)
 ATTACHMENTS = "files"
@@ -134,7 +137,9 @@ def check_story(name: str, text: str, report: Report, targets: dict) -> None:
                     continue
                 if not EVENTS_LINE.match(current):
                     report.error(
-                        f"{name}, line {number}", f"'{current}': use show: …, hide: …, else: show|hide, view: first|all"
+                        f"{name}, line {number}",
+                        f"'{current}': use show: …, hide: …, else: show|hide, view: first|all|table, "
+                        "column: <name> = $.path",
                     )
         elif language == "sql":
             check_query(code, where, report, targets)
