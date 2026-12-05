@@ -86,6 +86,8 @@ GET {{claims}}/api/clients/{{client}}
 | `{{ref.response.body.$.clientNumber}}` | a JSONPath into its JSON body |
 | `{{ref.response.body.clientNumber}}` | the same: a path without `$` starts at `$.` |
 | `{{name.$[0]}}`, `{{name.$.field}}` | a JSONPath into a variable whose value is JSON |
+| `{{service.smarty-claims}}` | the URL of Mycelium's proxy for that service (its `http.listeners` `source`, exactly as written), from Vivarium's server context; see below |
+| `{{global.service.smarty-claims}}` | the same, even when a local variable is called `service` or `service.smarty-claims` |
 
 Every use of a `$` built-in gets a new value. No other built-ins exist.
 
@@ -95,10 +97,31 @@ From strongest to weakest:
 1. a built-in (`$uuid`, …);
 2. a value stored by an assignment (the latest answer);
 3. the chosen environment's value;
-4. the file's `@name = …`.
+4. the file's `@name = …`;
+5. the server context (`{{service.…}}`); `{{global.…}}` always means the server's value.
 
 Because the environment wins over `@name`, a file can declare `@` defaults for local use and leave
 other targets to the environments.
+
+### The server context: `{{service.<source>}}`
+
+Vivarium's backend gives every file an object `global` with what it knows about the system. For now that's
+`service`: per HTTP listener of Mycelium, its `source` (exactly as in Mycelium's configuration, no
+translation) and the proxy's URL, e.g. `{"service": {"smarty-claims": "http://127.0.0.1:18081"}}`. It
+follows Mycelium live, and a Mycelium that stops keeps its services until it starts again. See what a
+running Vivarium has with `curl -s http://127.0.0.1:8090/api/global`.
+
+```http
+@claims = {{service.smarty-claims}}
+
+### The newest claims
+GET {{claims}}/api/claims?size=5
+```
+
+- A key may contain dots or dashes: `{{service.smarty-claims}}` is the service `smarty-claims`.
+- A missing service is reported like an unknown variable, with the services Vivarium has
+  (`global.service has no smarty-claimz (it has smarty-claims, …)`): the request isn't sent.
+- `global` is a reserved name. The Context panel shows the object as `global`.
 
 ## Named requests
 

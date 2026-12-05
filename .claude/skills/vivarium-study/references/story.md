@@ -51,6 +51,10 @@ Later blocks use `{{claim}}`: in a request's URL, a Kafka key, an events rule, a
 - **The environment** (`http-client.env.json`) is chosen in the story panel; a study opens with none chosen.
   So define base URLs as `@variables` in the story's first http block, not only in the environment. Use the
   environment file for values the user should switch (another host, another client).
+- **Base URLs from Mycelium:** when Vivarium reports the service (`curl -s <vivarium>/api/global`), take the
+  URL from there instead of writing the port: `@claims = {{service.smarty-claims}}` (the listener's `source`
+  exactly). The story then follows Mycelium's configuration, and the variable still reads as the base URL. If
+  Vivarium isn't running or doesn't list the service, write the listener's URL (`http://localhost:18081`).
 - Stored values belong to one file: a story and a `.http` file next to it don't share them.
 
 ### ```context blocks
@@ -77,6 +81,7 @@ The context, as these paths see it:
 | `$.answers.<name>.body` | the rows of a query named `-- @name <name>`, an object per row |
 | `$.environment` | the chosen environment's name |
 | `$.environmentValues`, `$.fileVariables` | the environment's values, the `@variables` as written |
+| `$.global.service` | the server context: the services Mycelium proxies, by `source` (`$.global.service['smarty-claims']`) |
 
 Use them to show what a step returned, right after it, without making the user scroll through the HTTP
 responses panel.

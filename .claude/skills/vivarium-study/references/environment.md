@@ -34,6 +34,13 @@ Try these in order; stop when you have what the study needs.
 
    `name` of a database is what `-- @database` takes; `store` and `name` of a bucket are what `-- @bucket`
    takes. The table and column lists are the real schema: use them for queries.
+
+   ```bash
+   curl -s http://127.0.0.1:8090/api/global                # {"service": {"smarty-claims": "http://127.0.0.1:18081", …}}
+   ```
+
+   The services Mycelium proxies, by `source`, with the URL to call: what `{{service.<source>}}` fills in
+   (see [http-files.md](http-files.md)). Empty when no Mycelium with HTTP listeners has connected yet.
 2. **Vivarium's configuration** (`vivarium.yaml` where the user runs Vivarium, often its checkout):
    `resources.databases[].name`, `resources.s3_stores[].name`, `resources.buckets[]` (`name`, `store`).
 3. **Mycelium's configuration** (`mycelium.yaml`, or the file passed with `--config`, where the user runs

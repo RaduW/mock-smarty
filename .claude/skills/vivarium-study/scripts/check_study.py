@@ -4,7 +4,8 @@
     python3 check_study.py ~/.vivarium/studies/my-study.study [--vivarium http://127.0.0.1:8090]
 
 Errors make Vivarium refuse the study or a block fail; warnings are likely mistakes. With --vivarium, the
-databases and buckets the queries name are checked against the running Vivarium's configuration.
+databases and buckets the queries name are checked against the running Vivarium's configuration, and the
+services (`{{service.<source>}}`, `{{global.…}}`) against what it reports (`/api/global`).
 Exit status: 1 if there are errors. Standard library only.
 """
 
@@ -24,7 +25,7 @@ LAYOUT = "layout.json"
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)\s*(.*)$")
 DIRECTIVE = re.compile(r"^\s*--\s*@(\w+)\b(.*)$")
 BUCKET = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^/\s]+)/([^/\s]+)(?:/(\S*))?$")
-VARIABLE_USE = re.compile(r"\{\{\s*([A-Za-z_][\w-]*)")
+VARIABLE_USE = re.compile(r"\{\{\s*([A-Za-z_][\w.-]*)")
 VARIABLE_DEF = re.compile(r"^\s*@([\w-]+)\s*=", re.M)
 STORED_DEF = re.compile(r"^\s*>\s*@([\w-]+)\s*=", re.M)
 NAMED = re.compile(r"^\s*(?:#|//)\s*@name\s+([\w-]+)\s*$", re.M)
@@ -182,8 +183,12 @@ def check_variables(
     name: str, text: str, defined: set[str], report: Report, environment: set[str] | None = None
 ) -> None:
     known = defined | (environment or set()) | ENVIRONMENT_NAMES
-    for used in sorted(set(VARIABLE_USE.findall(text))):
-        if used.startswith("$") or used in BUILT_INS or used in known:
+    for full in sorted({u.rstrip(".") for u in VARIABLE_USE.findall(text)}):
+        used = full.split(".")[0]
+        if used.startswith("$") or used in BUILT_INS or used in known or full in known:
+            continue
+        if used == "global" or used in SERVER_KEYS:
+            check_server_name(name, full, report)
             continue
         report.warn(
             name,
@@ -195,9 +200,39 @@ def check_variables(
 
 ENVIRONMENT_NAMES: set[str] = set()
 
+# The server's context `global` (Vivarium's /api/global) when --vivarium reached it, else None. Its keys reach it
+# without `global.` too; `service` (the services Mycelium proxies, by source) is the only one so far.
+GLOBAL: dict | None = None
+SERVER_KEYS = {"service"}
+
+
+def check_server_name(where: str, full: str, report: Report) -> None:
+    """`{{global.…}}` or `{{service.…}}`: checked against Vivarium's `global` when it was read (keys may contain
+    dots: the longest that fits)."""
+    if GLOBAL is None:
+        return
+    value: object = GLOBAL
+    reached = "global"
+    rest = full.removeprefix("global").removeprefix(".")
+    while rest:
+        if not isinstance(value, dict):
+            report.warn(where, f"{{{{{full}}}}}: {reached} is not an object")
+            return
+        key = max((k for k in value if rest == k or rest.startswith(k + ".")), key=len, default=None)
+        if key is None:
+            has = ", ".join(sorted(value)) or "nothing"
+            hint = " (does Mycelium proxy it? its http.listeners' source)" if reached == "global.service" else ""
+            report.warn(where, f"{{{{{full}}}}}: Vivarium's {reached} has no {rest.split('.')[0]} (it has {has}){hint}")
+            return
+        value = value[key]
+        reached = f"{reached}.{key}"
+        rest = rest[len(key) + 1 :]
+
 
 def check(directory: Path, vivarium: str | None) -> Report:
     report = Report()
+    if vivarium:
+        read_global(vivarium.rstrip("/"), report)
     if not directory.is_dir():
         report.error(str(directory), "not a directory")
         return report
@@ -338,6 +373,19 @@ def check_file_lines(where: str, text: str, attachments: set[str], report: Repor
             report.warn(where, f"< {name}: no files/{name} in the study; attach it, or the request can't be sent")
 
 
+def read_global(vivarium: str, report: Report) -> None:
+    global GLOBAL
+    try:
+        with urllib.request.urlopen(f"{vivarium}/api/global", timeout=5) as r:
+            value = json.load(r)
+    except OSError as e:
+        report.warn("--vivarium", f"can't read {vivarium}/api/global ({e}): services not checked")
+        return
+    if isinstance(value, dict):
+        GLOBAL = value
+        SERVER_KEYS.update(value)
+
+
 def check_targets(vivarium: str, targets: dict, report: Report) -> None:
     try:
         with urllib.request.urlopen(f"{vivarium}/api/resources/databases", timeout=5) as r:
@@ -362,7 +410,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Checks a Vivarium study directory.")
     parser.add_argument("study", type=Path, help="the study's directory (<name>.study)")
     parser.add_argument(
-        "--vivarium", help="a running Vivarium, e.g. http://127.0.0.1:8090, to check database and bucket names"
+        "--vivarium",
+        help="a running Vivarium, e.g. http://127.0.0.1:8090, to check database, bucket and service names",
     )
     args = parser.parse_args()
     report = check(args.study.expanduser().resolve(), args.vivarium)

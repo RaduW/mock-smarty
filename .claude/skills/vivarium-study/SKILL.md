@@ -37,7 +37,8 @@ need them:
    current MR"), find the obvious candidate (the current branch) and say which one you took.
 2. **Find the environment** ([environment.md](references/environment.md)): Mycelium's listener ports for the
    services, the `source` names events carry, Vivarium's database and bucket names, the Kafka topics. Check
-   a running Vivarium (`curl -s http://127.0.0.1:8090/api/resources/databases`) and the configuration files.
+   a running Vivarium (`curl -s http://127.0.0.1:8090/api/resources/databases`, `…/api/global` for the
+   proxied services) and the configuration files.
    Ask the user for what you can't find, all in one question.
 3. **Design the study** before writing files:
    - one story per flow (several flows: several stories in one study, or several studies in a folder);
@@ -60,7 +61,8 @@ need them:
 - **Only what's real:** endpoints, payloads, topics, tables and columns come from the code, the tests, the MR
   or Vivarium's resource listing. Never invent them; mark guesses in the story's text.
 - **Requests go through Mycelium** (its listener ports), so they appear as events. Put base URLs in
-  `@variables` in the story's first ```` ```http ```` block: a study opens with no environment chosen.
+  `@variables` in the story's first ```` ```http ```` block: a study opens with no environment chosen. When
+  Vivarium reports the service (`/api/global`), use it: `@claims = {{service.smarty-claims}}`.
 - **Connected steps share one story:** values pass between blocks of a story (`> @claim = $.claimNumber`,
   then `{{claim}}`), not between separate files.
 - **Read-only views:** queries are read-only; events blocks only look. Only the story's requests and
