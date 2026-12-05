@@ -28,6 +28,11 @@ VARIABLE_USE = re.compile(r"\{\{\s*([A-Za-z_][\w-]*)")
 VARIABLE_DEF = re.compile(r"^\s*@([\w-]+)\s*=", re.M)
 STORED_DEF = re.compile(r"^\s*>\s*@([\w-]+)\s*=", re.M)
 NAMED = re.compile(r"^\s*(?:#|//)\s*@name\s+([\w-]+)\s*$", re.M)
+# a story's query: its result as a named answer (-- @name docs), values of it stored (-- > @file = $[0].key)
+SQL_NAMED = re.compile(r"^\s*--\s*@name\s+([\w-]+)\s*$", re.M)
+SQL_STORED_DEF = re.compile(r"^\s*--\s*>\s*@([\w-]+)\s*=", re.M)
+SQL_ASSIGNMENT_LIKE = re.compile(r"^\s*--\s*>")
+SQL_ASSIGNMENT = re.compile(r"^\s*--\s*>\s*@([A-Za-z_][\w.-]*)\s*=\s*(\$.*?)\s*$")
 METHOD = re.compile(r"^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S", re.M)
 LOWER_METHOD = re.compile(r"^(get|post|put|patch|delete|head|options)\s+\S", re.M)
 EVENTS_LINE = re.compile(
@@ -73,9 +78,16 @@ def blocks(markdown: str) -> list[tuple[str, int, str]]:
     return found
 
 
-def check_query(sql: str, where: str, report: Report, targets: dict) -> None:
+def check_query(sql: str, where: str, report: Report, targets: dict, in_story: bool = False) -> None:
     databases, imports = [], []
     for number, line in enumerate(sql.split("\n"), start=1):
+        if SQL_ASSIGNMENT_LIKE.match(line):
+            at = f"{where}, line {number}"
+            if not SQL_ASSIGNMENT.match(line):
+                report.error(at, "write -- > @name = $[0].column (a JSONPath into the rows)")
+            elif not in_story:
+                report.warn(at, "-- > @name stores a value only in a story's sql block, not in a .sql file")
+            continue
         match = DIRECTIVE.match(line)
         if not match:
             continue
@@ -95,8 +107,13 @@ def check_query(sql: str, where: str, report: Report, targets: dict) -> None:
         elif name == "view":
             if rest not in ("first", "all"):
                 report.error(at, "write -- @view first (one row, a column per line) or -- @view all")
+        elif name == "name":
+            if not re.fullmatch(r"[\w-]+", rest):
+                report.error(at, "write -- @name <name> (letters, digits, _ and -)")
+            elif not in_story:
+                report.warn(at, "-- @name keeps the result only in a story's sql block, not in a .sql file")
         else:
-            report.error(at, f"unknown directive @{name}: use @database, @bucket or @view")
+            report.error(at, f"unknown directive @{name}: use @database, @bucket, @view or @name")
     if len(databases) > 1:
         report.error(where, "a query runs on one database: there is more than one -- @database")
     if databases and imports:
@@ -115,7 +132,13 @@ def check_query(sql: str, where: str, report: Report, targets: dict) -> None:
 
 
 def check_story(name: str, text: str, report: Report, targets: dict) -> None:
-    defined = set(VARIABLE_DEF.findall(text)) | set(STORED_DEF.findall(text)) | set(NAMED.findall(text))
+    defined = (
+        set(VARIABLE_DEF.findall(text))
+        | set(STORED_DEF.findall(text))
+        | set(NAMED.findall(text))
+        | set(SQL_NAMED.findall(text))
+        | set(SQL_STORED_DEF.findall(text))
+    )
     has_steps = False
     for language, line, code in blocks(text):
         where = f"{name}, block at line {line} ({language or 'no language'})"
@@ -142,7 +165,7 @@ def check_story(name: str, text: str, report: Report, targets: dict) -> None:
                         "column: <name> = $.path",
                     )
         elif language == "sql":
-            check_query(code, where, report, targets)
+            check_query(code, where, report, targets, in_story=True)
         elif language == "context":
             for number, raw in enumerate(code.split("\n"), start=line + 1):
                 current = raw.strip()
@@ -165,7 +188,8 @@ def check_variables(
         report.warn(
             name,
             f"{{{{{used}}}}} is never defined here "
-            "(an @variable, a > @stored value, a # @name request, or the environment)",
+            "(an @variable, a > @stored value, a # @name request, a -- > @value or -- @name of a query, "
+            "or the environment)",
         )
 
 

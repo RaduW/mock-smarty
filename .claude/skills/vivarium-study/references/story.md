@@ -46,6 +46,8 @@ Later blocks use `{{claim}}`: in a request's URL, a Kafka key, an events rule, a
 - **Named answers:** a request named with `# @name create` (the line before its request line; a `###` title
   doesn't name it) can be referenced after it was sent: `{{create.response.body.$.claimNumber}}`,
   `{{create.response.status}}`, `{{create.response.headers.Location}}`. See [http-files.md](http-files.md).
+- **Values of queries:** a ```` ```sql ```` block can add its rows as a named answer (`-- @name docs`) and
+  store values of them (`-- > @document = $[0].key`) whenever it runs. See [queries.md](queries.md).
 - **The environment** (`http-client.env.json`) is chosen in the story panel; a study opens with none chosen.
   So define base URLs as `@variables` in the story's first http block, not only in the environment. Use the
   environment file for values the user should switch (another host, another client).
@@ -72,6 +74,7 @@ The context, as these paths see it:
 | `$.variables.<name>` | every variable as it would be filled in now |
 | `$.stored.<name>` | values stored by `> @name = …` |
 | `$.answers.<name>.status` / `.headers` / `.body` | the last answer of a request named `# @name <name>` (body as JSON if it is JSON) |
+| `$.answers.<name>.body` | the rows of a query named `-- @name <name>`, an object per row |
 | `$.environment` | the chosen environment's name |
 | `$.environmentValues`, `$.fileVariables` | the environment's values, the `@variables` as written |
 
