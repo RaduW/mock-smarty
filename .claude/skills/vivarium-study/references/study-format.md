@@ -11,7 +11,9 @@ shows up in Vivarium's Studies panel at once, without a restart.
 │   ├── layout.json                       the document (required)
 │   ├── Claim created.story.md            files of the study, side by side
 │   ├── Claims.http
-│   └── Open claims.sql
+│   ├── Open claims.sql
+│   └── files/                            attachments: files of any kind for requests to send
+│       └── upload/invoice.pdf            (the attachment "upload/invoice.pdf")
 └── mr-1234/                              a folder: plain directory, no extension
     └── claim-status.study/               the study "mr-1234/claim-status"
         └── …
@@ -51,6 +53,22 @@ shows up in Vivarium's Studies panel at once, without a restart.
 - `http-client.env.json` is shared by all request files, Kafka files and stories of the study.
 - Saved events (`.json`) are copies of real events: don't invent them. A study made by this skill normally
   has none.
+
+## Attachments: `files/`
+
+Files of any kind (PDFs, images, JSON fixtures) that requests send: a request's body names one with a line
+`< name` (see [http-files.md](http-files.md)). They're in the study's `files/` directory, optionally in
+subdirectories; an attachment's name is its path there: `files/upload/invoice.pdf` is `upload/invoice.pdf`.
+
+- Write them as plain files into `files/` (copy them; binary is fine). Vivarium lists them under the study,
+  and the user can add more there.
+- Names: 1–5 parts separated by `/`, each a plain file name (no `\ : * ? " < > |`, not starting with a dot or
+  a space), at most 128 characters each, 255 in all. At most 20 MiB per file (Vivarium's default).
+- They aren't part of the study's document: saving the study in Vivarium keeps them; renaming or moving it
+  takes them along.
+- **Only real files:** a fixture from the tests or the repository, or a file the user gives. Don't invent
+  binary content. If a request needs a file you don't have, say so in the story and leave the `< name` for
+  the user to attach (the checker warns about it).
 
 ## layout.json
 

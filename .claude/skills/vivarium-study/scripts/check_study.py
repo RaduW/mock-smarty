@@ -32,6 +32,9 @@ METHOD = re.compile(r"^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S", re.M)
 LOWER_METHOD = re.compile(r"^(get|post|put|patch|delete|head|options)\s+\S", re.M)
 EVENTS_LINE = re.compile(r"^(#\s*)?(show|hide)\s*:\s*\S|^else\s*:\s*(show|hide)\s*$|^view\s*:\s*(first|all)\s*$")
 BUILT_INS = {"$uuid", "$timestamp", "$isoTimestamp", "$randomInt"}
+FILE_LINE = re.compile(r"^<\s+(\S(?:.*\S)?)\s*$", re.M)
+ATTACHMENTS = "files"
+ATTACHMENT_PART = re.compile(r'(?![ .])[^/\\:*?"<>|\x00-\x1f\x7f]{1,128}')
 KNOWN_BLOCKS = {"http", "kafka", "events", "sql", "context"}
 
 
@@ -237,6 +240,15 @@ def check(directory: Path, vivarium: str | None) -> Report:
             report.error(ENVIRONMENTS, f"not JSON: {e}")
     ENVIRONMENT_NAMES.update(environment_names)
 
+    attachments = check_attachments(directory / ATTACHMENTS, report)
+    for name, text in texts.items():
+        if name.endswith(".http"):
+            check_file_lines(name, text, attachments, report)
+        elif name.endswith(".story.md"):
+            for language, line, code in blocks(text):
+                if language == "http":
+                    check_file_lines(f"{name}, block at line {line}", code, attachments, report)
+
     targets: dict = {}
     for name, text in texts.items():
         if name.endswith(".story.md"):
@@ -263,6 +275,38 @@ def check(directory: Path, vivarium: str | None) -> Report:
     if vivarium:
         check_targets(vivarium.rstrip("/"), targets, report)
     return report
+
+
+def check_attachments(root: Path, report: Report) -> set[str]:
+    """The attachments in `files/` by name (their path there); names Vivarium wouldn't accept are errors."""
+    found: set[str] = set()
+    if not root.is_dir():
+        return found
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        name = path.relative_to(root).as_posix()
+        parts = name.split("/")
+        if len(parts) > 5 or len(name) > 255 or not all(ATTACHMENT_PART.fullmatch(p) for p in parts):
+            report.error(
+                f"{ATTACHMENTS}/{name}",
+                "not a valid attachment name (1-5 parts, each a plain file name, not starting with a dot)",
+            )
+        elif path.stat().st_size > 20 * 1024 * 1024:
+            report.warn(f"{ATTACHMENTS}/{name}", "larger than 20 MiB: Vivarium's default limit for uploads")
+        found.add(name)
+    return found
+
+
+def check_file_lines(where: str, text: str, attachments: set[str], report: Report) -> None:
+    """`< name` lines in request bodies need an attachment of that name in `files/`."""
+    for name in FILE_LINE.findall(text):
+        if "{{" in name:
+            continue  # filled in when it's sent
+        if name.startswith(("/", "./", "~")) or "\\" in name:
+            report.error(where, f"< {name}: requests send attachments of the study by name (files/<name>), not paths")
+        elif name not in attachments:
+            report.warn(where, f"< {name}: no files/{name} in the study; attach it, or the request can't be sent")
 
 
 def check_targets(vivarium: str, targets: dict, report: Report) -> None:

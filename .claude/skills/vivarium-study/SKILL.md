@@ -44,7 +44,9 @@ need them:
    - per step: the block that triggers it, the blocks that show its effect, and the sentence that says what
      to look for;
    - `.http`/`.sql` files for free exploration beyond the story (requests not in the flow, broader queries);
-   - a note (`.md`) only for background that doesn't fit the story (the MR's discussion, open questions).
+   - a note (`.md`) only for background that doesn't fit the story (the MR's discussion, open questions);
+   - attachments (`files/`) for requests that upload files: copy the fixtures the tests or the repository
+     use, and send them with `< name` (multipart for form uploads).
 4. **Write it** into `~/.vivarium/studies/<name>.study/` ([study-format.md](references/study-format.md)):
    the files, then `layout.json` with `{"version": 1, "open": [<the story>]}`. Don't overwrite an existing
    study.

@@ -213,6 +213,33 @@ open. They are not saved with the study and are lost on reload. Separate `.http`
 contexts. A study can't ship stored values, so derive them from requests in the file, or put fixed values in
 `@variables` or the environment.
 
+## Files in a body: `< name` and multipart
+
+A body line holding only `<` and a name is the content of that **attachment** of the study (its `files/`
+directory, see [study-format.md](study-format.md)), sent as its bytes. The name may have directories.
+
+```http
+### Upload an invoice to a claim
+POST {{docs}}/api/claims/{{claim}}/documents?documentType=INVOICE
+Content-Type: multipart/form-data; boundary=vivarium
+
+--vivarium
+Content-Disposition: form-data; name="file"; filename="invoice.pdf"
+Content-Type: application/pdf
+
+< upload/invoice.pdf
+--vivarium--
+```
+
+- **Multipart** is written out as in IntelliJ: the `Content-Type` with a boundary, each part as
+  `--boundary`, its headers, an empty line, its content; the last boundary ends with `--`. Vivarium sends
+  the text with the CRLF line endings multipart needs.
+- **A whole body from a file:** a body of only `< large-claim.json`.
+- `{{variables}}` are filled in first, so `< {{dir}}/invoice.pdf` works.
+- An attachment that doesn't exist, or a request outside a saved study, is reported before anything is sent.
+- The answer panel shows the request with `< upload/invoice.pdf (48 KiB)` in place of the content.
+- Kafka messages don't support `< name`.
+
 ## How the backend sends a request
 
 - Vivarium's backend sends the request, so `localhost` means the machine (or container) Vivarium runs on.
@@ -225,7 +252,8 @@ contexts. A study can't ship stored values, so derive them from requests in the 
 ## Not supported (IntelliJ / REST Client features)
 
 - Response handler scripts (`> {% … %}`) and pre-request scripts.
-- Bodies from files (`< ./body.json`), multipart helpers.
+- Files from anywhere on disk (`< ./body.json`, `< /tmp/x`): only attachments of the study, by their name
+  (below). Multipart helpers beyond writing the body out.
 - Other built-ins: `$random.*`, `$dotenv`, `$processEnv`, `$datetime`, … They give "Unknown variable".
 - Request settings such as `# @no-redirect` and `# @timeout`. Every `# @…` line other than `# @name` is a
   plain comment.
