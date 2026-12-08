@@ -11,11 +11,11 @@ and the block syntax.
 
 | Field | Notes |
 |---|---|
-| `type` | `http`, `kafka`, `db`, `object`, `status` or `log` |
+| `type` | `http`, `kafka`, `db`, `object`, `status`, `log` or `workflow` |
 | `id` | 8 random characters, set by Vivarium. Only an identity, so never filter on it |
 | `timestamp` | ISO-8601 in UTC with `Z`, e.g. `"2026-11-22T10:15:03.123456Z"`: when it happened |
 | `commitTimestamp` | set by Vivarium: when it entered the list (same format) |
-| `source` | what the event is about: a service (http, log, status), the Kafka cluster, the database |
+| `source` | what the event is about: a service (http, log, status), the Kafka cluster, the database, the Temporal server |
 | `correlationId` | optional; taken from the system's own trace headers or log fields, never invented |
 | `outOfOrder` | `true` if the event arrived late and was inserted afterwards; otherwise absent |
 
@@ -29,6 +29,7 @@ and the block syntax.
 | `object` | `bucket`, `key`, `size`, `contentType?`, `operation` (`CREATED`/`OVERWRITTEN`/`DELETED`) |
 | `status` | `status` (`UP`/`DEGRADED`/`HUNG`/`STARTING`/`DOWN`, a string), `previousStatus?`, `port?`, `details?` |
 | `log` | `level` (`TRACE`/`DEBUG`/`INFO`/`WARN`/`ERROR`), `levelNumber` (0–4, TRACE 0 … ERROR 4), `logger`, `message`, `thread?`, `exception?` |
+| `workflow` | `phase` (`STARTED`/`CLOSED`), `namespace`, `workflowId`, `runId`, `workflowType`, `taskQueue?`, `status` (`RUNNING`/`COMPLETED`/`FAILED`/`CANCELED`/`TERMINATED`/`CONTINUED_AS_NEW`/`TIMED_OUT`), `startTime`, `closeTime?` |
 
 Watchers may add extra fields. Vivarium keeps them, and filters can use them like any other field.
 
@@ -82,6 +83,17 @@ Watchers may add extra fields. Vivarium keeps them, and filters can use them lik
 - **status** (health checks): the first status of a service, then one event per change.
   - Extra fields: `url`, and `container` when Docker was asked.
   - No `correlationId`.
+- **workflow** (Temporal; `source` = the configured name, default `"temporal"`): **two events per run**,
+  with the same `runId`:
+  - `STARTED` (`status: "RUNNING"`), `timestamp` = the start time;
+  - `CLOSED`, however it ended (`status` says how), `timestamp` = the close time, with `closeTime`.
+  - Only runs that start or close while Mycelium runs are reported, a second or so after it happens (it
+    polls Temporal), so they may be marked `outOfOrder`.
+  - Extra fields: `link` (the run's page in the Temporal UI, shown as a link when the event is expanded),
+    `parentWorkflowId`, `historyLength`.
+  - Workflow ids follow the system's own scheme (e.g. `claim-CL-2026-112005`); build them from a story's
+    variables rather than guessing.
+  - No `correlationId`.
 - **object**: Mycelium writes no `object` events (yet).
 
 ### Examples
@@ -126,6 +138,16 @@ log:
  "logger": "c.e.claims.service.ClaimService", "message": "Notification for CL-2026-112005 failed",
  "thread": "http-nio-8081-exec-3", "exception": "java.net.ConnectException: Connection refused\n\tat …",
  "file": "/home/dev/smarty/logs/claims.log", "fields": {"service": {"name": "claims"}}}
+```
+
+workflow, CLOSED:
+```json
+{"type": "workflow", "id": "w4k8ps3m", "timestamp": "2026-11-22T10:15:24.120000Z",
+ "commitTimestamp": "2026-11-22T10:15:29.130448Z", "source": "temporal", "phase": "CLOSED",
+ "namespace": "smarty", "workflowId": "claim-CL-2026-112005", "runId": "0193a5e2-7c1d-7b3e-9f41-2d6c8e0a1b55",
+ "workflowType": "ClaimWorkflow", "taskQueue": "claims", "status": "COMPLETED",
+ "startTime": "2026-11-22T10:15:03.430000Z", "closeTime": "2026-11-22T10:15:24.120000Z", "historyLength": 17,
+ "link": "http://localhost:8233/namespaces/smarty/workflows/claim-CL-2026-112005/0193a5e2-7c1d-7b3e-9f41-2d6c8e0a1b55/history"}
 ```
 
 ## Expressions
@@ -181,6 +203,8 @@ $.error                                                                       # 
 $.correlationId == "4bf92f3577b34da6a3ce929d0e0e4736"                         # one flow, by its trace
 $..claimNumber == "CL-2026-112005" or $..claim_number == "CL-2026-112005"     # a claim, in bodies, payloads and rows
 $.key == "112005" or $.url contains "/112005"                                 # ... by Kafka key or URL
+$.type == "workflow" and $.workflowId == "claim-CL-2026-112005"               # the runs of a claim's workflow
+$.type == "workflow" and $.phase == "CLOSED" and $.status != "COMPLETED"      # workflow runs that failed, timed out or were stopped
 $.message contains "CL-2026-112005"                                           # ... in log lines
 $.type == "kafka" and $.topic == "claims.claim-events"                        # one topic
 $.topic =~ /^payments\./                                                      # a group of topics

@@ -6,8 +6,9 @@ description: Creates Vivarium studies that let a person explore a running system
 # Creating Vivarium studies
 
 **Vivarium** watches a running system and lets you act on it. Its UI shows a live, time-ordered list of
-**events** (HTTP calls, Kafka messages, database changes, log lines, service status) that **Mycelium**
-records: an HTTP proxy in front of each service, and watchers of the database, Kafka and the log files.
+**events** (HTTP calls, Kafka messages, database changes, log lines, service status, Temporal workflow runs)
+that **Mycelium** records: an HTTP proxy in front of each service, and watchers of the database, Kafka, the
+log files and Temporal.
 Vivarium also sends HTTP requests and Kafka messages, and runs SQL on the configured databases and buckets.
 
 A **study** is a directory of files Vivarium opens together: a **story** (markdown with runnable steps),
