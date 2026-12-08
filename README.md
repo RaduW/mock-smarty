@@ -246,6 +246,8 @@ points `studies.project_directory` in their `vivarium.yaml` at it:
 
 - `document-added.study`: an upload followed through `document-added` and `document-modified` to
   smarty-integration's log;
+- `claim-workflow.study`: a claim created, and its `ClaimWorkflow` run followed from start to close (with a link
+  into the Temporal UI); a second story lists all workflow runs;
 - `TEMPLATES/`: request, Kafka and query files to open in any study (claims, creating one, which starts its
   workflow; documents, the two topics).
 
