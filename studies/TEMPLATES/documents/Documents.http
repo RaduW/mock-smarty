@@ -1,0 +1,19 @@
+# Looking documents up (smarty-document-provider). Change @claim; @document is set by the first request.
+@documents = {{service.smarty-document-provider}}
+@claim = CL-2026-112001
+
+### The documents of a claim, newest first
+GET {{documents}}/api/claims/{{claim}}/documents
+Accept: application/json
+
+> @document = $[0].id
+
+### One document's description
+GET {{documents}}/api/documents/{{document}}
+Accept: application/json
+
+### Its file
+GET {{documents}}/api/documents/{{document}}/content
+
+### Made-up documents for recent open claims (one document-added message each)
+POST {{documents}}/api/populate?documents=5

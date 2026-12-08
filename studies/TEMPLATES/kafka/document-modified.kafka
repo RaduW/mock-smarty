@@ -1,0 +1,17 @@
+# A DocumentModified, as smarty-claims sends it after a DocumentAdded (common/Messages.kt). smarty-integration
+# only logs it: "Claim …: processed document … (…, ADDED)". change is ADDED (the only value so far).
+@claim = CL-2026-112001
+
+### DocumentModified
+topic: document-modified
+key: {{claim}}
+header eventType: DocumentModified
+
+{
+  "claimNumber": "{{claim}}",
+  "claimStatus": "OPEN",
+  "documentId": "{{$uuid}}",
+  "documentType": "INVOICE",
+  "fileName": "invoice.pdf",
+  "change": "ADDED"
+}

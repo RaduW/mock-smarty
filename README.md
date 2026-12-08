@@ -216,6 +216,18 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-s
 
 New topics get 3 partitions.
 
+## Vivarium studies
+
+`studies/` holds project studies for Vivarium (`~/dev/vivarium`), read-only there and offered to everyone who
+points `studies.project_directory` in their `vivarium.yaml` at it:
+
+- `document-added.study`: an upload followed through `document-added` and `document-modified` to
+  smarty-integration's log;
+- `TEMPLATES/`: request, Kafka and query files to open in any study (claims, documents, the two topics).
+
+Base URLs are `{{service.<source>}}`, the Mycelium listeners Vivarium knows about (`mycelium.mock-smarty.yaml`
+in `~/dev/mycelium`).
+
 ## Stop and reset
 
 ```bash

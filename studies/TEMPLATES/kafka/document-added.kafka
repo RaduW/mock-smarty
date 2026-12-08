@@ -1,0 +1,34 @@
+# A DocumentAdded, as smarty-document-provider sends it after an upload (common/Messages.kt). smarty-claims
+# passes it on as DocumentModified on document-modified if it knows the claim, and logs a warning otherwise.
+# It doesn't check that the document exists.
+@claim = CL-2026-112001
+
+### DocumentAdded
+topic: document-added
+key: {{claim}}
+header eventType: DocumentAdded
+
+{
+  "documentId": "{{$uuid}}",
+  "claimNumber": "{{claim}}",
+  "documentType": "PHOTO",
+  "fileName": "damage.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": 245760,
+  "uploadedBy": "vivarium"
+}
+
+### DocumentAdded for an unknown claim (smarty-claims warns, sends nothing)
+topic: document-added
+key: CL-2026-999999
+header eventType: DocumentAdded
+
+{
+  "documentId": "{{$uuid}}",
+  "claimNumber": "CL-2026-999999",
+  "documentType": "PHOTO",
+  "fileName": "ghost.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": 1024,
+  "uploadedBy": "vivarium"
+}

@@ -1,0 +1,28 @@
+# Upload a document to a claim (smarty-document-provider): it is stored in the bucket and table
+# document_provider.documents, then announced on Kafka topic document-added. 404 for an unknown claim, 409 for
+# a REJECTED or PAID one. The file's content is written inline, so the template needs no attachment; for a
+# real file, attach it to the study and replace the content with `< <its name>`.
+@documents = {{service.smarty-document-provider}}
+@claim = CL-2026-112001
+
+### Upload a document
+# @name upload
+POST {{documents}}/api/claims/{{claim}}/documents
+Content-Type: multipart/form-data; boundary=vivarium
+
+--vivarium
+Content-Disposition: form-data; name="documentType"
+
+POLICE_REPORT
+--vivarium
+Content-Disposition: form-data; name="uploadedBy"
+
+vivarium
+--vivarium
+Content-Disposition: form-data; name="file"; filename="police-report.txt"
+Content-Type: text/plain
+
+Police report: water damage after a burst pipe.
+--vivarium--
+
+> @document = $.id

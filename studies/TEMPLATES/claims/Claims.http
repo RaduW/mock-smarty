@@ -1,0 +1,17 @@
+# smarty-claims, through Mycelium's listener. Change @claim to the claim you look at.
+@claims = {{service.smarty-claims}}
+@claim = CL-2026-112001
+
+### The newest open claim
+GET {{claims}}/api/claims?status=OPEN&size=1
+Accept: application/json
+
+> @claim = $.items[0].claimNumber
+
+### One claim
+GET {{claims}}/api/claims/{{claim}}
+Accept: application/json
+
+### Claims waiting for a decision
+GET {{claims}}/api/claims?status=IN_REVIEW&size=10
+Accept: application/json
