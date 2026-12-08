@@ -99,3 +99,19 @@ the middle, Studies and Resources on the left) plus the files listed in `open`:
 3. Run `scripts/check_study.py <study directory>`; fix what it reports.
 4. Tell the user the study's name. In Vivarium's Studies panel, the refresh button (↻) lists it (or reloading
    the page); clicking it loads it.
+
+## Templates
+
+Templates are canned request files, Kafka files and queries the team shares, offered in every study (the
+Studies panel's Templates section). They aren't studies:
+
+- **Where:** the directory `TEMPLATES` in the **project studies** directory (`studies.project_directory`, often a
+  team's checkout), in folders as you like: `TEMPLATES/claims/Create claim.http`. Not in the user's own
+  studies directory.
+- **What:** single `.http`, `.kafka` or `.sql` files, written as in a study (same syntax and file names; see
+  [http-files.md](http-files.md), [kafka-files.md](kafka-files.md), [queries.md](queries.md)). Other files are
+  ignored. No `layout.json`, no environments file.
+- **Variables:** a template has no environment of its own; its `{{…}}` are filled in from the study it is
+  opened in. Prefer names any study has: `{{service.<source>}}` for base URLs when Mycelium proxies the
+  service, and variables the file defines itself (`@claimId = …`) for the rest.
+- Write templates only when asked to; a study is the usual deliverable.

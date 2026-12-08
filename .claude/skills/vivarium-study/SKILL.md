@@ -19,7 +19,7 @@ need them:
 
 | Reference | For |
 |---|---|
-| [references/study-format.md](references/study-format.md) | where studies go, names, files, `layout.json` |
+| [references/study-format.md](references/study-format.md) | where studies go, names, files, `layout.json`; templates |
 | [references/story.md](references/story.md) | stories: blocks, the shared context, how to write a good one |
 | [references/http-files.md](references/http-files.md) | `.http` files, ```` ```http ```` blocks, variables, `http-client.env.json` |
 | [references/kafka-files.md](references/kafka-files.md) | `.kafka` files, ```` ```kafka ```` blocks |
