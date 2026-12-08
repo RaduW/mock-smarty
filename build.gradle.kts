@@ -34,6 +34,9 @@ dependencies {
     implementation("tools.jackson.module:jackson-module-kotlin")
     // S3 client for RustFS / MinIO (no Spring Boot starter for S3); version from the AWS SDK BOM below
     implementation("software.amazon.awssdk:s3")
+    // Temporal: smarty-claims starts a workflow per claim and runs it (claims/ClaimWorkflow.kt); the plain SDK, wired
+    // by hand, as its Spring Boot starter isn't known to work with Spring Boot 4
+    implementation("io.temporal:temporal-sdk:1.30.1")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")

@@ -1,11 +1,12 @@
-# The environment of mock-smarty: PostgreSQL, Kafka (KRaft, no ZooKeeper) and RustFS (S3-compatible object
-# storage), plus the application. See README.md.
+# The environment of mock-smarty: PostgreSQL, Kafka (KRaft, no ZooKeeper), RustFS (S3-compatible object
+# storage) and Temporal (workflows), plus the application. See README.md.
 #
 #   docker compose up -d --build                  everything
-#   docker compose up -d postgres kafka rustfs    only the infrastructure (run the application from the IDE)
+#   docker compose up -d postgres kafka rustfs temporal    only the infrastructure (run the application from the IDE)
 #
 # Published on localhost: PostgreSQL 5432, Kafka 9092, RustFS 9000 (S3 API) and 9001 (console),
-# smarty-claims 8081, smarty-document-provider 8082, smarty-integration 8083.
+# Temporal 7233 (gRPC) and 8233 (Temporal UI), smarty-claims 8081, smarty-document-provider 8082,
+# smarty-integration 8083.
 name: mock-smarty
 
 # Settings shared by all smarty services: where the environment is, seen from inside Docker.
@@ -13,6 +14,7 @@ x-mock-smarty-environment: &mock-smarty-environment
   SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/smarty
   SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
   MOCK_SMARTY_S3_ENDPOINT: http://rustfs:9000
+  MOCK_SMARTY_TEMPORAL_TARGET: temporal:7233
 
 x-mock-smarty: &mock-smarty
   build: .
@@ -35,6 +37,16 @@ services:
       <<: *mock-smarty-environment
       SPRING_PROFILES_ACTIVE: claims
     ports: ["8081:8081"]
+    # runs a ClaimWorkflow per new claim
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
 
   smarty-document-provider:
     <<: *mock-smarty
@@ -108,6 +120,21 @@ services:
       timeout: 2s
       retries: 30
 
+  temporal:
+    # Temporal's development server: the server, its Temporal UI and an SQLite database, in one container
+    # (smarty runs them separately, with PostgreSQL; seen from its API and UI it's the same). Creates the
+    # namespace `smarty`; the image's user can write only to its home, hence the volume there.
+    image: temporalio/temporal:1.10.1
+    command: [server, start-dev, --ip, 0.0.0.0, --namespace, smarty, --db-filename, /home/temporal/temporal.db]
+    ports: ["7233:7233", "8233:8233"]
+    volumes: [temporal-data:/home/temporal]
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "namespace", "describe", "--namespace", "smarty"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
 volumes:
   postgres-data:
   rustfs-data:
+  temporal-data:

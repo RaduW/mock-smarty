@@ -22,7 +22,8 @@ data class PopulatedClaims(val clients: List<String>, val policies: List<String>
  * in the database, look like real use).
  *
  * - `POST /api/populate?clients=5&claims=20` → the new client, policy and claim numbers. Each new client gets
- *   one or two policies; the claims are made on random active policies (also existing ones).
+ *   one or two policies; the claims are made on random active policies (also existing ones). These claims start
+ *   no ClaimWorkflow (thousands of runs would drown the ones being looked at).
  */
 @RestController
 @RequestMapping("/api/populate")
@@ -48,7 +49,7 @@ class ClaimsPopulator(
         if (claims > 0 && active.isEmpty()) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "No active policy to make claims on: populate clients first")
         }
-        val newClaims = (1..claims).map { service.createClaim(randomClaim(active.random(random))) }
+        val newClaims = (1..claims).map { service.createClaim(randomClaim(active.random(random)), startWorkflow = false) }
         return PopulatedClaims(newClients.map { it.clientNumber }, newPolicies.map { it.policyNumber }, newClaims.map { it.claimNumber })
     }
 

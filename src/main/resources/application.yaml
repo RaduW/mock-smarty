@@ -60,3 +60,8 @@ mock-smarty:
     access-key: smarty
     secret-key: smarty-secret
     bucket: claim-documents
+  temporal:
+    enabled: false           # smarty-claims turns it on (application-claims.yaml)
+    target: localhost:7233
+    namespace: smarty
+    task-queue: claims

@@ -1,7 +1,7 @@
 # mock-smarty
 
 A real Spring Boot application (Kotlin, Java 25) standing in for the smarty services, with a real environment
-in Docker: PostgreSQL, Kafka and S3-compatible object storage. It is the system that Cocoon and Vivarium
+in Docker: PostgreSQL, Kafka, S3-compatible object storage and Temporal. It is the system that Cocoon and Vivarium
 observe. Everything needed to build and run it is in this repository.
 
 One codebase, several services: each instance runs with a **service profile** that makes it one of the smarty
@@ -22,6 +22,8 @@ services, with its own name, port and database schema.
 | `kafka`    | `apache/kafka:4.4.0` (KRaft, no ZooKeeper) | `localhost:9092`             | `kafka:19092`         |
 | `rustfs`   | `rustfs/rustfs:1.0.4` (S3 API) | http://localhost:9000                    | `http://rustfs:9000`  |
 |            | RustFS console        | http://localhost:9001, login `smarty` / `smarty-secret` |                 |
+| `temporal` | `temporalio/temporal:1.10.1` (the dev server, namespace `smarty`) | `localhost:7233` (gRPC) | `temporal:7233` |
+|            | Temporal UI           | http://localhost:8233                             |                       |
 
 [RustFS](https://github.com/rustfs/rustfs) is an S3-compatible store and a drop-in replacement for MinIO,
 which no longer publishes container images. The application only uses the S3 API, so MinIO or AWS S3 work
@@ -33,7 +35,7 @@ the same (set `MOCK_SMARTY_S3_ENDPOINT` and the credentials).
 - Optionally [just](https://github.com/casey/just): `just` lists shortcuts for the commands below (`just up`,
   `just down`, `just run claims`, …).
 - To build or run it outside Docker (IDE, `./gradlew`): a JDK 25. Gradle itself comes with the wrapper.
-- Ports 8081–8083, 5432, 9092, 9000 and 9001 free on your machine (stop a local PostgreSQL or Kafka first).
+- Ports 8081–8083, 5432, 9092, 9000, 9001, 7233 and 8233 free on your machine (stop a local PostgreSQL or Kafka first).
 
 ## Run everything in Docker
 
@@ -55,7 +57,7 @@ Start only the environment, then run `MockSmartyApplication` from IntelliJ with 
 configuration: *Active profiles* `claims`), or with Gradle:
 
 ```bash
-docker compose up -d postgres kafka rustfs
+docker compose up -d postgres kafka rustfs temporal
 ./gradlew bootRun --args='--spring.profiles.active=claims'      # http://localhost:8081
 ```
 
@@ -110,6 +112,7 @@ What a service takes from its environment (compose.yaml sets these to the contai
 | `SPRING_KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka |
 | `MOCK_SMARTY_S3_ENDPOINT` | `http://localhost:9000` | S3 API; credentials `MOCK_SMARTY_S3_ACCESS_KEY` / `MOCK_SMARTY_S3_SECRET_KEY` |
 | `MOCK_SMARTY_S3_BUCKET` | `claim-documents` | created on startup if missing |
+| `MOCK_SMARTY_TEMPORAL_TARGET` | `localhost:7233` | Temporal (smarty-claims); also `MOCK_SMARTY_TEMPORAL_NAMESPACE` (`smarty`), `MOCK_SMARTY_TEMPORAL_TASK_QUEUE` (`claims`) |
 | `SERVER_PORT` | from the profile | to run a second copy of a service on another port |
 
 All services share the Kafka broker and the bucket. Each service is its own Kafka consumer group (its name).
@@ -128,8 +131,8 @@ are problem JSON (`detail` says what went wrong; validation errors also list the
 | `GET /api/clients/{clientNumber}/policies` | a client's policies |
 | `POST /api/policies`, `GET /api/policies/{policyNumber}` | create a policy for a client (claims are made on policies) |
 | `GET /api/claims?status=OPEN&page=0&size=20`, `GET /api/claims/{claimNumber}` | claims, newest first |
-| `POST /api/claims`, `PUT /api/claims/{claimNumber}` | create (OPEN, e.g. `CL-2026-112061`), change; send `version` from the claim read to get 409 if it changed meanwhile |
-| `POST /api/populate?clients=5&claims=20` | made-up clients (with one or two policies each) and claims |
+| `POST /api/claims`, `PUT /api/claims/{claimNumber}` | create (OPEN, e.g. `CL-2026-112061`; starts its workflow, see Temporal), change; send `version` from the claim read to get 409 if it changed meanwhile |
+| `POST /api/populate?clients=5&claims=20` | made-up clients (with one or two policies each) and claims (without workflows) |
 
 ```bash
 curl -X POST localhost:8081/api/clients -H 'Content-Type: application/json' \
@@ -216,6 +219,26 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-s
 
 New topics get 3 partitions.
 
+## Temporal
+
+smarty-claims starts a workflow for each claim created through `POST /api/claims`, once the claim is committed,
+and runs it with its own worker (`claims/ClaimWorkflow.kt`):
+
+| | |
+|---|---|
+| Namespace, task queue | `smarty`, `claims` |
+| Workflow | `ClaimWorkflow`, id `claim-<claim number>` (e.g. `claim-CL-2026-112061`), input the claim number |
+| What it does | activity `RegisterClaim`, a 20 s timer, activity `NotifyHandler`; each activity logs a line (`Registered claim …`, `Notified the handler of claim …`) |
+
+If Temporal can't be reached, the claim is still created and the error is logged. Claims made by
+`POST /api/populate` start no workflow. The runs, their history and timers are in the Temporal UI
+(http://localhost:8233, namespace `smarty`), or:
+
+```bash
+docker compose exec temporal temporal workflow list --namespace smarty
+docker compose exec temporal temporal workflow show --namespace smarty --workflow-id claim-CL-2026-112061
+```
+
 ## Vivarium studies
 
 `studies/` holds project studies for Vivarium (`~/dev/vivarium`), read-only there and offered to everyone who
@@ -223,7 +246,8 @@ points `studies.project_directory` in their `vivarium.yaml` at it:
 
 - `document-added.study`: an upload followed through `document-added` and `document-modified` to
   smarty-integration's log;
-- `TEMPLATES/`: request, Kafka and query files to open in any study (claims, documents, the two topics).
+- `TEMPLATES/`: request, Kafka and query files to open in any study (claims, creating one, which starts its
+  workflow; documents, the two topics).
 
 Base URLs are `{{service.<source>}}`, the Mycelium listeners Vivarium knows about (`mycelium.mock-smarty.yaml`
 in `~/dev/mycelium`).
@@ -232,7 +256,7 @@ in `~/dev/mycelium`).
 
 ```bash
 docker compose down              # stop and remove the containers; data is kept
-docker compose down -v           # also delete the database and the stored files
+docker compose down -v           # also delete the database, the stored files and Temporal's history
 ```
 
 ## Build and test

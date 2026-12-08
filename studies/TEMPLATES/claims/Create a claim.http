@@ -1,0 +1,18 @@
+# Creates a claim in smarty-claims, which starts its ClaimWorkflow in Temporal (id claim-<claim number>): the
+# event list shows the call, the new row, the workflow starting and, about 20 s later, closing.
+
+@claims = {{service.smarty-claims}}
+
+### A policy to claim on: the one of the newest claim (it must be ACTIVE, else the claim is refused with 409)
+GET {{claims}}/api/claims?size=1
+Accept: application/json
+
+> @policy = $.items[0].policyNumber
+
+### The new claim
+POST {{claims}}/api/claims
+Content-Type: application/json
+
+{"policyNumber": "{{policy}}", "lossDate": "2026-12-01", "description": "Water damage in the kitchen", "estimatedAmount": 1200}
+
+> @claim = $.claimNumber

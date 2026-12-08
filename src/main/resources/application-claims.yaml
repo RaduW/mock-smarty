@@ -8,3 +8,5 @@ mock-smarty:
   database-schema: claims     # migrations in src/main/resources/db/migration/claims
   claims:
     enabled: true             # clients, policies and claims: /api/clients, /api/policies, /api/claims
+  temporal:
+    enabled: true             # a ClaimWorkflow per new claim, run by its worker (claims/ClaimWorkflow.kt)

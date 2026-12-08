@@ -133,6 +133,8 @@ class ClaimsService(
     private val policies: PolicyRepository,
     private val claims: ClaimRepository,
     private val entityManager: EntityManager,
+    /** Absent unless `mock-smarty.temporal.enabled` (ClaimWorkflow.kt). */
+    private val workflows: ClaimWorkflows?,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -207,7 +209,8 @@ class ClaimsService(
     @Transactional(readOnly = true)
     fun claim(claimNumber: String): ClaimDto = findClaim(claimNumber).toDto()
 
-    fun createClaim(request: CreateClaimRequest): ClaimDto {
+    /** Creates the claim and, unless [startWorkflow] is false (bulk data), starts its ClaimWorkflow once committed. */
+    fun createClaim(request: CreateClaimRequest, startWorkflow: Boolean = true): ClaimDto {
         val policy = findPolicy(request.policyNumber)
         if (policy.status != PolicyStatus.ACTIVE) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Policy ${policy.policyNumber} is ${policy.status}")
@@ -220,6 +223,7 @@ class ClaimsService(
         entityManager.persist(claim)
         entityManager.flush() // so that the answer has the creation time
         log.info("Created claim {} on policy {}", claim.claimNumber, policy.policyNumber)
+        if (startWorkflow) workflows?.startAfterCommit(claim.claimNumber)
         return claim.toDto()
     }
 

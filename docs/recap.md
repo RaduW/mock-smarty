@@ -49,8 +49,17 @@ All three find this checkout at `~/dev/mock-smarty`, or at `MOCK_SMARTY_DIR` (in
 | **Mycelium** (`~/dev/mycelium`, the processes that feed Vivarium events) | Layers its own `mock-smarty/compose.override.yaml` on this compose file: PostgreSQL with `wal_level=logical`. `mycelium.mock-smarty.yaml`: HTTP listeners in front of 8081–8083, the database (schemas as above), Kafka on 9092, and log files at `~/dev/mock-smarty/logs/<service>*.log`. |
 
 So the following are a contract: the compose project name, container and network names, published ports
-(8081–8083, 5432, 9092, 9000/9001), credentials, database/schema/table names, the bucket, and the HTTP
+(8081–8083, 5432, 9092, 9000/9001, Temporal 7233/8233), credentials, database/schema/table names, the bucket, and the HTTP
 endpoints. Changing any of them means changing the dependents too; say so first.
+
+## Temporal (added 2026-12-08)
+
+- `compose.yaml`: `temporal`, Temporal's dev server with its UI (7233, 8233), namespace `smarty`, data in the
+  volume `temporal-data`. smarty-claims depends on it.
+- smarty-claims starts a `ClaimWorkflow` (id `claim-<claim number>`) per claim created through the API, after
+  commit, and runs it with its worker (`claims/ClaimWorkflow.kt`, the plain Temporal Java SDK).
+- Why: Vivarium shows Temporal workflow runs (its step 22), from Mycelium's Temporal watcher; this gives them
+  something real to watch.
 
 ## Open points and ideas (nothing decided)
 
