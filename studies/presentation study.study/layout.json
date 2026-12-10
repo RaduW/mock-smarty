@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "open": [
+    "A claim is created.story.md",
+    "Claims.http",
+    "Document added.kafka",
+    "Newest claims.sql",
+    "Claim documents.sql"
+  ]
+}

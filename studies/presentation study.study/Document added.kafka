@@ -1,0 +1,18 @@
+# A DocumentAdded, as smarty-document-provider sends it after an upload. smarty-claims passes it on as
+# DocumentModified if it knows the claim, and logs a warning otherwise. Change @claim to a claim you look at.
+@claim = CL-2026-112001
+
+### DocumentAdded
+topic: document-added
+key: {{claim}}
+header eventType: DocumentAdded
+
+{
+  "documentId": "{{$uuid}}",
+  "claimNumber": "{{claim}}",
+  "documentType": "PHOTO",
+  "fileName": "damage.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": 245760,
+  "uploadedBy": "vivarium"
+}

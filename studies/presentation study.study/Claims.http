@@ -1,0 +1,16 @@
+# smarty-claims, through Mycelium's listener: ▶ sends a request, its answer shows in HTTP responses.
+@claims = {{service.smarty-claims}}
+
+### The newest open claim
+GET {{claims}}/api/claims?status=OPEN&size=1
+Accept: application/json
+
+> @claim = $.items[0].claimNumber
+
+### One claim
+GET {{claims}}/api/claims/{{claim}}
+Accept: application/json
+
+### Claims waiting for a decision
+GET {{claims}}/api/claims?status=IN_REVIEW&size=10
+Accept: application/json
