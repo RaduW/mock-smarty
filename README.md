@@ -252,7 +252,10 @@ points `studies.project_directory` in their `vivarium.yaml` at it:
   workflow; documents, the two topics; `examples/HTTP messages.http`, a request of each kind: query parameters,
   stored values and named answers, JSON bodies, built-in values, a body from an attachment, multipart uploads with
   inline and attached files, errors on purpose; `examples/Kafka messages.kafka`, the same for Kafka: every field
-  (key, partition, headers), values stored after sending, a message without a key, one that can't be read).
+  (key, partition, headers), values stored after sending, a message without a key, one that can't be read;
+  `examples/SQL queries.sql` and `examples/Bucket queries.sql`, a query that runs and others to swap in: joins,
+  grouping, time, JSON, window functions and consistency checks on the database; keys split into claim and
+  file, counts, file types, duplicates and stray keys in the bucket).
 
 Base URLs are `{{service.<source>}}`, the Mycelium listeners Vivarium knows about (`mycelium.mock-smarty.yaml`
 in `~/dev/mycelium`).
