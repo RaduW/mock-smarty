@@ -1,0 +1,147 @@
+# HTTP messages: examples of the kinds of requests a .http file can send, against mock-smarty's services.
+# Take the one you need. The requests build on each other from top to bottom: the first ones store the values
+# (> @name = …) and answers (# @name …) that the later ones use; the Context button shows what is stored.
+#
+# Three requests send files attached to the study (Studies panel: ⇪, or drop a file on the study):
+#   new-client.json   a client as JSON, e.g. {"firstName": "Ida", "lastName": "Berg", "birthDate": "1985-05-05",
+#                     "street": "Weg 5", "zipCode": "4020", "city": "Linz"}
+#   police-report.txt any text
+#   photo.jpg         any picture
+# A missing one is reported before anything is sent.
+
+# ---- Variables: one per service, through Mycelium's proxy, so every call shows in the event list ----
+@claims = {{service.smarty-claims}}
+@documents = {{service.smarty-document-provider}}
+@integration = {{service.smarty-integration}}
+# a variable made of other variables
+@claimsApi = {{claims}}/api/claims
+
+### GET with query parameters: the newest open claim; a value of the answer stored as {{claim}}
+GET {{claimsApi}}?status=OPEN&size=1
+Accept: application/json
+
+> @claim = $.items[0].claimNumber
+
+### GET by a stored value, the whole answer kept by name (# @name): {{current.response.body.$.version}} etc.
+# @name current
+GET {{claimsApi}}/{{claim}}
+Accept: application/json
+
+### PUT with values of a named answer: the claim to IN_REVIEW. The version read above makes it optimistic:
+# sending this twice gives 409 the second time (the version changed); send "GET by a stored value" again first.
+PUT {{claimsApi}}/{{claim}}
+Content-Type: application/json
+
+{
+  "status": "IN_REVIEW",
+  "lossDate": "{{current.response.body.$.lossDate}}",
+  "description": "{{current.response.body.$.description}} (checked {{$isoTimestamp}})",
+  "estimatedAmount": {{current.response.body.$.estimatedAmount}},
+  "version": {{current.response.body.$.version}}
+}
+
+### POST with a JSON body and built-in values: a fresh id header, a random number, a timestamp. Stores a value
+# of the body, a header of the answer (Location) and its status
+POST {{claims}}/api/clients
+Content-Type: application/json
+X-Request-Id: {{$uuid}}
+
+{
+  "firstName": "Eva",
+  "lastName": "Neu-{{$randomInt}}",
+  "birthDate": "1990-02-02",
+  "email": "eva.neu.{{$timestamp}}@example.com",
+  "street": "Gasse 2",
+  "zipCode": "1010",
+  "city": "Wien"
+}
+
+> @client = $.clientNumber
+> @location = headers.Location
+> @created = status
+
+### GET a URL from a header of an earlier answer (Location: /api/clients/C-…)
+GET {{claims}}{{location}}
+Accept: application/json
+
+### POST with the whole body taken from an attachment: the client in new-client.json
+POST {{claims}}/api/clients
+Content-Type: application/json
+
+< new-client.json
+
+> @client = $.clientNumber
+
+### POST multipart/form-data with the file written inline: fields, then a text file, no attachment needed
+POST {{documents}}/api/claims/{{claim}}/documents
+Content-Type: multipart/form-data; boundary=vivarium
+
+--vivarium
+Content-Disposition: form-data; name="documentType"
+
+INVOICE
+--vivarium
+Content-Disposition: form-data; name="uploadedBy"
+
+vivarium
+--vivarium
+Content-Disposition: form-data; name="file"; filename="invoice.txt"
+Content-Type: text/plain
+
+Invoice 2026-118: plumber, 2 hours, EUR 240.
+--vivarium--
+
+> @document = $.id
+
+### POST multipart/form-data with a text file attached to the study: police-report.txt
+POST {{documents}}/api/claims/{{claim}}/documents
+Content-Type: multipart/form-data; boundary=vivarium
+
+--vivarium
+Content-Disposition: form-data; name="documentType"
+
+POLICE_REPORT
+--vivarium
+Content-Disposition: form-data; name="file"; filename="police-report.txt"
+Content-Type: text/plain
+
+< police-report.txt
+--vivarium--
+
+> @document = $.id
+
+### POST multipart/form-data with a binary file attached to the study: photo.jpg, sent as its bytes
+POST {{documents}}/api/claims/{{claim}}/documents
+Content-Type: multipart/form-data; boundary=vivarium
+
+--vivarium
+Content-Disposition: form-data; name="documentType"
+
+PHOTO
+--vivarium
+Content-Disposition: form-data; name="file"; filename="photo.jpg"
+Content-Type: image/jpeg
+
+< photo.jpg
+--vivarium--
+
+> @document = $.id
+
+### GET a file: the content of the document uploaded last
+GET {{documents}}/api/documents/{{document}}/content
+
+### POST without a body: archive that document in the DMS (409 if it is archived already)
+POST {{integration}}/api/dms/documents/{{document}}/archive
+
+### POST without a body, with query parameters: made-up data (2 clients, 3 claims)
+POST {{claims}}/api/populate?clients=2&claims=3
+
+### An error on purpose: 400 with the problem details of an invalid body (blank names, a birth date to come)
+POST {{claims}}/api/clients
+Content-Type: application/json
+
+{"firstName": "", "lastName": "", "birthDate": "2999-01-01", "street": "Gasse 2", "zipCode": "1010", "city": "Wien"}
+
+### An error on purpose: 404 for a claim that doesn't exist
+GET {{claimsApi}}/CL-0000-000000
+Accept: application/json
