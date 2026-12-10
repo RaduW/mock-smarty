@@ -18,7 +18,7 @@ services, with its own name, port and database schema.
 | Container  | Image                 | On your machine                                   | From other containers |
 |------------|-----------------------|---------------------------------------------------|-----------------------|
 | `smarty-claims`, `smarty-document-provider`, `smarty-integration` | built from this repository | http://localhost:8081, 8082, 8083 | `smarty-claims:8081`, … |
-| `postgres` | `postgres:18.6`       | `localhost:5432`, database / user / password `smarty` | `postgres:5432`   |
+| `postgres` | `postgres:18.6`       | `localhost:5432`, database / user / password `smarty`; `wal_level=logical` (for Mycelium) | `postgres:5432`   |
 | `kafka`    | `apache/kafka:4.4.0` (KRaft, no ZooKeeper) | `localhost:9092`             | `kafka:19092`         |
 | `rustfs`   | `rustfs/rustfs:1.0.4` (S3 API) | http://localhost:9000                    | `http://rustfs:9000`  |
 |            | RustFS console        | http://localhost:9001, login `smarty` / `smarty-secret` |                 |

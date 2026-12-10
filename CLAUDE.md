@@ -18,7 +18,8 @@ its history).
   `Dockerfile` builds the application inside Docker, so no local JDK is needed to run the stack.
 - **The other repositories depend on it:** the compose project name (`mock-smarty`, so the network
   `mock-smarty_default`), container names, ports, credentials, schemas, tables and endpoints are used by
-  Cocoon's and Vivarium's configuration and tests and by Mycelium's override (`wal_level=logical`). Changing
+  Cocoon's, Vivarium's and Mycelium's configuration and tests. PostgreSQL runs with `wal_level=logical`
+  for Mycelium's PostgreSQL watcher. Changing
   them means changing those too; say so before doing it.
 
 See `README.md` for the services, their endpoints, the database and Kafka.

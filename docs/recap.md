@@ -46,7 +46,7 @@ All three find this checkout at `~/dev/mock-smarty`, or at `MOCK_SMARTY_DIR` (in
 |---|---|
 | **Cocoon** (`~/dev/cocoon`) | `just dev` / `up` / `smarty <profile>` / `smarty-build` / `check`. `src/main/resources/resources.yaml`: database `jdbc:postgresql://localhost:5432/smarty`, user/password `smarty`, schemas `claims`, `document_provider`, `integration`; S3 store `http://localhost:9000`, `smarty` / `smarty-secret`, bucket `claim-documents`. Its example requests (`Claim flow.http`) call the endpoints on 8081–8083. |
 | **Vivarium** (`~/dev/vivarium`, the real product growing out of Cocoon) | The same database and S3 settings in `vivarium.yaml`; Kafka on `localhost:9092`. In Docker it joins the external network `mock-smarty_default` (`docker/compose.mock-smarty.yaml`) and reaches the containers by name. Tests and examples use the schemas, tables and endpoints. |
-| **Mycelium** (`~/dev/mycelium`, the processes that feed Vivarium events) | Layers its own `mock-smarty/compose.override.yaml` on this compose file: PostgreSQL with `wal_level=logical`. `mycelium.mock-smarty.yaml`: HTTP listeners in front of 8081–8083, the database (schemas as above), Kafka on 9092, and log files at `~/dev/mock-smarty/logs/<service>*.log`. |
+| **Mycelium** (`~/dev/mycelium`, the processes that feed Vivarium events) | Needs PostgreSQL with `wal_level=logical`, which `compose.yaml` sets. `mycelium.mock-smarty.yaml`: HTTP listeners in front of 8081–8083, the database (schemas as above), Kafka on 9092, and log files at `~/dev/mock-smarty/logs/<service>*.log`. |
 
 So the following are a contract: the compose project name, container and network names, published ports
 (8081–8083, 5432, 9092, 9000/9001, Temporal 7233/8233), credentials, database/schema/table names, the bucket, and the HTTP
@@ -66,9 +66,8 @@ endpoints. Changing any of them means changing the dependents too; say so first.
 - **Stale mentions in Vivarium:** `CLAUDE.md` (lines ~52–53, ~75), `docs/vivarium-plan.md` (line ~173,
   "stays in the Cocoon repository") and the comment on line 4 of `vivarium.yaml` still say mock-smarty is in
   Cocoon.
-- **`wal_level=logical`:** Mycelium keeps it in an override only because Cocoon was not to be changed. Now that
-  mock-smarty is its own repository, it could go into `compose.yaml` here and the override could be dropped
-  (needs a recreated postgres container). Ask first.
+- **`wal_level=logical`:** done (2026-12-10): `compose.yaml` sets it on `postgres`, and Mycelium dropped its
+  override file.
 - **Log files:** mock-smarty writes no log files (console only). Mycelium expects them in
   `~/dev/mock-smarty/logs/` when a service runs with e.g. `LOGGING_FILE_NAME=logs/claims.log
   LOGGING_STRUCTURED_FORMAT_FILE=ecs`. If wanted, `just run <profile>` could set that, and `logs/` would go
