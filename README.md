@@ -251,7 +251,8 @@ points `studies.project_directory` in their `vivarium.yaml` at it:
 - `TEMPLATES/`: request, Kafka and query files to open in any study (claims, creating one, which starts its
   workflow; documents, the two topics; `examples/HTTP messages.http`, a request of each kind: query parameters,
   stored values and named answers, JSON bodies, built-in values, a body from an attachment, multipart uploads with
-  inline and attached files, errors on purpose).
+  inline and attached files, errors on purpose; `examples/Kafka messages.kafka`, the same for Kafka: every field
+  (key, partition, headers), values stored after sending, a message without a key, one that can't be read).
 
 Base URLs are `{{service.<source>}}`, the Mycelium listeners Vivarium knows about (`mycelium.mock-smarty.yaml`
 in `~/dev/mycelium`).

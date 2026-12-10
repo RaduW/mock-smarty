@@ -1,0 +1,82 @@
+# Kafka messages: examples of what a .kafka file can send, to mock-smarty's two topics (3 partitions each):
+#   document-added     smarty-document-provider → smarty-claims, which passes it on as DocumentModified
+#   document-modified  smarty-claims → smarty-integration, which logs it
+# Both carry JSON keyed by the claim number, with a header eventType naming the message (common/Messages.kt).
+#
+# A message: ### and its name, then fields up to the first empty line (topic: is required; key:, partition:,
+# header <name>: are optional; # lines there are comments), then the value up to the next ###, then
+# > @name = … lines storing where it went (offset, partition, topic, timestamp, key).
+# Messages go to the broker configured in Vivarium; the event list shows each one, the Sent button all of them.
+
+# ---- Variables, as in .http files: @name = value, used as {{name}} ----
+@added = document-added
+@modified = document-modified
+# change it to a claim smarty-claims knows (e.g. from the "Claims" template)
+@claim = CL-2026-112001
+
+### Every field: topic, key, partition, headers, a JSON value; stores where it went
+topic: {{added}}
+key: {{claim}}
+# without partition: the producer picks it from the key; with it, exactly that one (0–2 here)
+partition: 1
+# any number of headers; the services only read eventType, the rest is for tracing
+header eventType: DocumentAdded
+header X-Request-Id: {{$uuid}}
+header traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+header sentBy: vivarium
+
+{
+  "documentId": "{{$uuid}}",
+  "claimNumber": "{{claim}}",
+  "documentType": "PHOTO",
+  "fileName": "damage-{{$timestamp}}.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": {{$randomInt}},
+  "uploadedBy": "vivarium"
+}
+
+> @offset = offset
+> @partition = partition
+> @sentAt = timestamp
+
+### A value on one line, the partition from the key; a header with values stored by the message above
+topic: {{added}}
+key: {{claim}}
+header eventType: DocumentAdded
+header replyTo: {{added}}/{{partition}}/{{offset}}
+
+{"documentId": "{{$uuid}}", "claimNumber": "{{claim}}", "documentType": "INVOICE", "fileName": "invoice.pdf", "contentType": "application/pdf", "sizeBytes": 52000, "uploadedBy": "vivarium"}
+
+### Straight to the last service: a DocumentModified, as smarty-claims would send it (smarty-integration logs it)
+topic: {{modified}}
+key: {{claim}}
+header eventType: DocumentModified
+
+{
+  "claimNumber": "{{claim}}",
+  "claimStatus": "OPEN",
+  "documentId": "{{$uuid}}",
+  "documentType": "MEDICAL_REPORT",
+  "fileName": "report.pdf",
+  "change": "ADDED"
+}
+
+### A claim smarty-claims doesn't know: it logs a warning and sends nothing on
+topic: {{added}}
+key: CL-2026-999999
+header eventType: DocumentAdded
+
+{"documentId": "{{$uuid}}", "claimNumber": "CL-2026-999999", "documentType": "PHOTO", "fileName": "ghost.jpg", "contentType": "image/jpeg", "sizeBytes": 1024, "uploadedBy": "vivarium"}
+
+### Without a key: the producer spreads such messages over the partitions (smarty-claims doesn't need the key)
+topic: {{added}}
+header eventType: DocumentAdded
+
+{"documentId": "{{$uuid}}", "claimNumber": "{{claim}}", "documentType": "REPAIR_ESTIMATE", "fileName": "estimate.pdf", "contentType": "application/pdf", "sizeBytes": 8000, "uploadedBy": "vivarium"}
+
+### An error on purpose: a value that isn't JSON (plain text); smarty-claims can't read it and logs errors
+topic: {{added}}
+key: {{claim}}
+header eventType: DocumentAdded
+
+This is not a DocumentAdded.
