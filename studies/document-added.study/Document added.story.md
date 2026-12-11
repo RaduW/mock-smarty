@@ -14,10 +14,10 @@ Both messages are JSON, keyed by the claim number, with an `eventType` header. T
 
 **Running:**
 
-* mock-smarty with Mycelium's override (`cd ~/dev/mycelium && just stack up -d --build --wait`): the
-  database events need `wal_level=logical`; Kafka and log events come without it;
+* mock-smarty (`just up` in `~/dev/mock-smarty`; its PostgreSQL runs with `wal_level=logical`, which the
+  database events need);
 * Vivarium, then Mycelium with `mycelium.mock-smarty.yaml` (listeners 18081–18083, all Kafka topics, the
-  containers' logs).
+  containers' logs, the `claim-documents` bucket).
 
 The base URLs come from Vivarium (`{{service.<source>}}`: Mycelium's listener for that service), so they
 follow Mycelium's configuration. Run the steps in order: later ones use the claim number and document id the
@@ -81,7 +81,9 @@ $.answers.upload.body
 ```
 
 What smarty-document-provider did: the call, the `documents` row, its log line `Stored police-report.txt …`,
-and, **after** the row was committed, the `DocumentAdded` message (`MessageSender.sendAfterCommit`):
+and, **after** the row was committed, the `DocumentAdded` message (`MessageSender.sendAfterCommit`). The file
+itself shows up as a `bucket` event, `CREATED`: Mycelium lists the bucket every 2 s, so it comes a moment
+later, and its time is the object's last-modified time (to the second, so it may sort before the call):
 
 ```events
 hide: $.phase == "STARTED"
@@ -89,6 +91,7 @@ show: $.type == "http" and $.source == "smarty-document-provider" and $.response
 show: $.type == "db" and $.table == "documents" and $.after.id == "{{document}}"
 show: $.type == "log" and $.source == "smarty-document-provider" and $.message contains "{{claim}}"
 show: $.type == "kafka" and $.topic == "document-added" and $.payload.documentId == "{{document}}"
+show: $.type == "bucket" and $.key contains "{{claim}}/{{document}}/"
 else: hide
 ```
 
@@ -134,9 +137,9 @@ view: first
 
 ## The whole flow
 
-Everything that happened for this document, in order: the call, the row, two messages and five log lines
-across three services (each sender also logs `Sent … to <topic>`). The time between the first and the last
-event is the flow's latency (well under a second).
+Everything that happened for this document, in order: the call, the row, the file in the bucket, two
+messages and five log lines across three services (each sender also logs `Sent … to <topic>`). From the call
+to the last log line is the flow's latency (well under a second).
 
 ```events
 hide: $.phase == "STARTED"
@@ -144,6 +147,7 @@ show: $.type == "http" and $.responseBody.id == "{{document}}"
 show: $.type == "db" and $.after.id == "{{document}}"
 show: $.type == "kafka" and $.payload.documentId == "{{document}}"
 show: $.type == "log" and $.message contains "{{claim}}"
+show: $.type == "bucket" and $.key contains "{{claim}}/{{document}}/"
 else: hide
 ```
 
