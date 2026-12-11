@@ -11,7 +11,7 @@ and the block syntax.
 
 | Field | Notes |
 |---|---|
-| `type` | `http`, `kafka`, `db`, `object`, `status`, `log` or `workflow` |
+| `type` | `http`, `kafka`, `db`, `bucket`, `status`, `log` or `workflow` |
 | `id` | 8 random characters, set by Vivarium. Only an identity, so never filter on it |
 | `timestamp` | ISO-8601 in UTC with `Z`, e.g. `"2026-11-22T10:15:03.123456Z"`: when it happened |
 | `commitTimestamp` | set by Vivarium: when it entered the list (same format) |
@@ -26,7 +26,7 @@ and the block syntax.
 | `http` | `direction` (`IN`/`OUT`), `method`, `url`, `status?` (number), `requestHeaders`, `requestBody?`, `responseHeaders?`, `responseBody?`, `durationMs?` |
 | `kafka` | `topic`, `partition`, `offset`, `key?` (string), `headers` (object of strings), `payload?` |
 | `db` | `schema`, `table`, `operation` (`INSERT`/`UPDATE`/`DELETE`), `before?`, `after?` (rows: column → value) |
-| `object` | `bucket`, `key`, `size`, `contentType?`, `operation` (`CREATED`/`OVERWRITTEN`/`DELETED`) |
+| `bucket` | `bucket`, `key`, `size`, `contentType?`, `operation` (`CREATED`/`OVERWRITTEN`/`DELETED`) |
 | `status` | `status` (`UP`/`DEGRADED`/`HUNG`/`STARTING`/`DOWN`, a string), `previousStatus?`, `port?`, `details?` |
 | `log` | `level` (`TRACE`/`DEBUG`/`INFO`/`WARN`/`ERROR`), `levelNumber` (0–4, TRACE 0 … ERROR 4), `logger`, `message`, `thread?`, `exception?` |
 | `workflow` | `phase` (`STARTED`/`CLOSED`), `namespace`, `workflowId`, `runId`, `workflowType`, `taskQueue?`, `status` (`RUNNING`/`COMPLETED`/`FAILED`/`CANCELED`/`TERMINATED`/`CONTINUED_AS_NEW`/`TIMED_OUT`), `startTime`, `closeTime?` |
@@ -94,7 +94,16 @@ Watchers may add extra fields. Vivarium keeps them, and filters can use them lik
   - Workflow ids follow the system's own scheme (e.g. `claim-CL-2026-112005`); build them from a story's
     variables rather than guessing.
   - No `correlationId`.
-- **object**: Mycelium writes no `object` events (yet).
+- **bucket** (objects in S3 buckets, by polling their listings every 2 s; `source` = the store's configured
+  name, e.g. `"rustfs"`): one event per object change.
+  - `CREATED` (a new key), `OVERWRITTEN` (its ETag or last-modified time changed, also for the same content
+    uploaded again), `DELETED` (the key is gone).
+  - `timestamp`: the object's last-modified time (often to the second); on `DELETED` when the look noticed.
+  - `size`: on `DELETED` the last size seen. No `contentType` (a listing doesn't have it).
+  - Extra field: `etag` (without quotes).
+  - Only changes while Mycelium runs; what happens between two looks is lost (an object created and deleted
+    within 2 s gives nothing, two overwrites give one).
+  - No `correlationId`.
 
 ### Examples
 
@@ -344,7 +353,9 @@ else: hide
 - **db events have no `correlationId`.** A trace filter drops them: add a rule on the row's own values.
 - **Kafka `source` is the cluster** (`"kafka"`), not the producing service. Filter by `topic`.
 - **`url` is a path** (`/api/claims/…`), so don't match on host names.
-- **No `OUT` http events and no `object` events** come from Mycelium. Rules on them match nothing.
+- **No `OUT` http events** come from Mycelium. Rules on them match nothing.
+- **bucket events are polled:** a short-lived object may never show up, and `DELETED` times are approximate.
+  Match objects by `key` (e.g. `$.key =~ /^CL-2026-112030\//`), not by time.
 - **Escaping:** inside `/…/`, escape `/` as `\/`. Inside a string pattern, double the backslash
   (`matches "\\d+"`).
 - `=` is not an operator, and every path needs `$` (`type == "http"` is an error).
