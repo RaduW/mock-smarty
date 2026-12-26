@@ -44,7 +44,9 @@ BUILT_INS = {"$uuid", "$timestamp", "$isoTimestamp", "$randomInt"}
 FILE_LINE = re.compile(r"^<\s+(\S(?:.*\S)?)\s*$", re.M)
 ATTACHMENTS = "files"
 ATTACHMENT_PART = re.compile(r'(?![ .])[^/\\:*?"<>|\x00-\x1f\x7f]{1,128}')
-KNOWN_BLOCKS = {"http", "kafka", "events", "sql", "context"}
+KNOWN_BLOCKS = {"http", "kafka", "events", "sql", "context", "mermaid", "timemark"}
+# a timemark block: a variable name per line (none: start)
+TIMEMARK_NAME = re.compile(r"^[A-Za-z_][\w.-]*$")
 
 
 class Report:
@@ -77,6 +79,23 @@ def blocks(markdown: str) -> list[tuple[str, int, str]]:
         found.append((opening.group(2), i + 1, "\n".join(lines[i + 1 : end])))
         i = end + 1
     return found
+
+
+def check_heights(text: str, name: str, report: Report) -> None:
+    """`height=<pixels>` on a block's opening fence: a whole number, at least 100, on a block that has a height."""
+    for number, raw in enumerate(text.split("\n"), start=1):
+        opening = FENCE.match(raw)
+        if not opening or "height" not in opening.group(3):
+            continue
+        where = f"{name}, line {number}"
+        value = re.search(r"(?:^|\s)height=(\S*)", opening.group(3))
+        if not value or not value.group(1).isdigit():
+            report.error(where, "write height=<pixels> (a whole number) after the fence's name")
+        elif int(value.group(1)) < 100:
+            report.warn(where, f"height={value.group(1)} is below the minimum: Vivarium shows 100")
+        elif opening.group(2) not in ("events", "sql", "http", "kafka"):
+            kind = opening.group(2) or "plain"
+            report.warn(where, f"height= has no effect on a {kind} block (only events, sql, http, kafka)")
 
 
 def check_query(sql: str, where: str, report: Report, targets: dict, in_story: bool = False) -> None:
@@ -132,6 +151,17 @@ def check_query(sql: str, where: str, report: Report, targets: dict, in_story: b
         targets.setdefault("buckets", set()).add((store, bucket, where))
 
 
+def timemark_names(text: str) -> set[str]:
+    """The variables the story's timemark blocks set (`start` for a block without names)."""
+    names: set[str] = set()
+    for language, _, code in blocks(text):
+        if language == "timemark":
+            lines = [raw.strip() for raw in code.split("\n")]
+            found = {current for current in lines if current and not current.startswith("#")}
+            names |= {n for n in found if TIMEMARK_NAME.match(n)} if found else {"start"}
+    return names
+
+
 def check_story(name: str, text: str, report: Report, targets: dict) -> None:
     defined = (
         set(VARIABLE_DEF.findall(text))
@@ -139,8 +169,10 @@ def check_story(name: str, text: str, report: Report, targets: dict) -> None:
         | set(NAMED.findall(text))
         | set(SQL_NAMED.findall(text))
         | set(SQL_STORED_DEF.findall(text))
+        | timemark_names(text)
     )
     has_steps = False
+    check_heights(text, name, report)
     for language, line, code in blocks(text):
         where = f"{name}, block at line {line} ({language or 'no language'})"
         if language == "http":
@@ -167,6 +199,11 @@ def check_story(name: str, text: str, report: Report, targets: dict) -> None:
                     )
         elif language == "sql":
             check_query(code, where, report, targets, in_story=True)
+        elif language == "timemark":
+            for number, raw in enumerate(code.split("\n"), start=line + 1):
+                current = raw.strip()
+                if current and not current.startswith("#") and not TIMEMARK_NAME.match(current):
+                    report.error(f"{name}, line {number}", f"'{current}': a variable name per line, e.g. start")
         elif language == "context":
             for number, raw in enumerate(code.split("\n"), start=line + 1):
                 current = raw.strip()
@@ -193,7 +230,7 @@ def check_variables(
         report.warn(
             name,
             f"{{{{{used}}}}} is never defined here "
-            "(an @variable, a > @stored value, a # @name request, a -- > @value or -- @name of a query, "
+            "(an @variable, a > @stored value, a # @name request, a -- > @value or -- @name of a query, a timemark, "
             "or the environment)",
         )
 

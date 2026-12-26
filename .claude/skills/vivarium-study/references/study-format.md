@@ -41,7 +41,7 @@ shows up in Vivarium's Studies panel at once, without a restart.
 | Extension | Kind | Opens as | Reference |
 |---|---|---|---|
 | `.story.md` | story | a story: text with runnable steps | [story.md](story.md) |
-| `.md` | note | a markdown note | (plain markdown) |
+| `.md` | note | a markdown note | (plain markdown; ```` ```mermaid ```` blocks are drawn as diagrams) |
 | `.http` | request file | an editor sending HTTP requests | [http-files.md](http-files.md) |
 | `.kafka` | Kafka file | an editor sending Kafka messages | [kafka-files.md](kafka-files.md) |
 | `.sql` | query | a query: its SQL, or its result as a table | [queries.md](queries.md) |

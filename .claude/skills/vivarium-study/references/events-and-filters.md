@@ -14,6 +14,7 @@ and the block syntax.
 | `type` | `http`, `kafka`, `db`, `bucket`, `status`, `log` or `workflow` |
 | `id` | 8 random characters, set by Vivarium. Only an identity, so never filter on it |
 | `timestamp` | ISO-8601 in UTC with `Z`, e.g. `"2026-11-22T10:15:03.123456Z"`: when it happened |
+| `tmsp` | set by Vivarium: `timestamp` as a number, seconds since 1970 with the microseconds as decimals (`1795082400.360128`), to compare: `$.tmsp > 1795082400` |
 | `commitTimestamp` | set by Vivarium: when it entered the list (same format) |
 | `source` | what the event is about: a service (http, log, status), the Kafka cluster, the database, the Temporal server |
 | `correlationId` | optional; taken from the system's own trace headers or log fields, never invented |
@@ -259,6 +260,9 @@ column: <name> = <path> a column of the table: its name, and a JSONPath into the
   - Put quotes around the placeholder when you want a string: `== "{{claim}}"`.
   - A name that can't be filled in stays as the literal text `{{claim}}`, so the rule matches nothing until
     the step that stores it has been run.
+- **Only this run:** make `hide: $.tmsp < {{start}}` the first rule, with a ```` ```timemark ```` block
+  setting `start` at the top of the story ([story.md](story.md)). The list keeps the events of earlier runs
+  otherwise.
 - The list holds the events loaded in the browser (from the panel's start point). `view: first` shows the
   earliest matching one, an attribute per line, with a warning sign (⚠ first of N events) when more match.
   Use it when the rules should let exactly one event through (the COMPLETED call of one request, the one row
@@ -298,8 +302,10 @@ column: Took (ms) = $.durationMs
 
 ### Block examples
 
-Everything that happened to the claim the story just created (`@claim` stored by an earlier http block):
+Everything that happened to the claim the story just created (`@claim` stored by an earlier http block), in
+this run only (`start` from the story's ```` ```timemark ```` block):
 ```events
+hide: $.tmsp < {{start}}
 hide: $.phase == "STARTED"
 show: $..claimNumber == "{{claim}}" or $..claim_number == "{{claim}}"
 show: $.key == "{{claim}}"

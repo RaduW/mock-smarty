@@ -10,6 +10,15 @@ the claims service on 8081. If your listener has another port, change `@claims` 
 
 Run the steps in order: later steps use the claim number and version the first answer returns.
 
+## 0. Mark the start time
+
+The event views below show only what happened after this mark, not the runs of earlier experiments. It's set when
+you open the story; click **Mark now** before you run the steps again.
+
+```timemark
+start
+```
+
 ## 1. Report a claim
 
 `ClaimsController.create` checks the request (a policy that exists, a loss date not in the future), stores
@@ -49,6 +58,7 @@ The call as Mycelium recorded it (a `STARTED` event when it arrived, a `COMPLETE
 the row it inserted:
 
 ```events
+hide: $.tmsp < {{start}}
 show: $.type == "http" and $.url =~ /^\/api\/claims/ and $..claimNumber == "{{claim}}"
 show: $.type == "db" and $.table == "claims" and $..claim_number == "{{claim}}"
 else: hide
@@ -96,6 +106,7 @@ where claim_number = '{{claim}}'
 ```
 
 ```events
+hide: $.tmsp < {{start}}
 show: $.type == "db" and $.operation == "UPDATE" and $..claim_number == "{{claim}}"
 else: hide
 view: first
@@ -122,6 +133,7 @@ Content-Type: application/json
 The answer is an error (a problem JSON saying why), and the row is unchanged:
 
 ```events
+hide: $.tmsp < {{start}}
 show: $.type == "http" and $.phase == "COMPLETED" and $.status >= 400
 show: $.type == "log" and $.source == "smarty-claims" and $.levelNumber >= 3
 else: hide

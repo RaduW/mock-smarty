@@ -1,6 +1,7 @@
 ---
 name: vivarium-study
-description: Creates Vivarium studies that let a person explore a running system: a story that triggers the behaviour (HTTP requests, Kafka messages) and shows its effects (events, database rows, bucket objects), plus request files, queries and notes. Use when the user asks for a study, a story or a walkthrough in Vivarium of a merge or pull request, a ticket, a feature, a flow, or system tests ("create a study for MR 1234", "a study to explore feature X", "turn the system tests into studies").
+description: >-
+  Creates Vivarium studies that let a person explore a running system: a story that triggers the behaviour (HTTP requests, Kafka messages) and shows its effects (events, database rows, bucket objects), plus request files, queries and notes. Use when the user asks for a study, a story or a walkthrough in Vivarium of a merge or pull request, a ticket, a feature, a flow, or system tests ("create a study for MR 1234", "a study to explore feature X", "turn the system tests into studies").
 ---
 
 # Creating Vivarium studies
@@ -68,6 +69,13 @@ need them:
   then `{{claim}}`), not between separate files.
 - **Read-only views:** queries are read-only; events blocks only look. Only the story's requests and
   messages change the system, and only when the user presses ▶.
+- **Only this run:** begin every story, right after its introduction, with a section `## 0. Mark the start
+  time`: a sentence saying the views show only what happened after the mark (**Mark now** before running the
+  steps again), then a ```` ```timemark ```` block with `start`. Make `hide: $.tmsp < {{start}}` the first rule
+  of every ```` ```events ```` block, and filter queries on a time column with `> to_timestamp({{start}})` when
+  they can't filter on what the story created. Otherwise earlier runs and experiments (a few minutes ago, with
+  other data) fill the views. See [references/story.md](references/story.md) and
+  [references/queries.md](references/queries.md).
 - **Small and focused:** a study answers one question. Show only the events, rows and values that matter for
   each step, filtered by what the step created.
 - **One item expected, First view:** a query or events view meant to show a single row or event starts in

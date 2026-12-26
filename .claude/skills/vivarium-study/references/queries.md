@@ -122,6 +122,25 @@ select key, size from docs order by last_modified desc
 
 - Show **state**: the rows a step changed, the objects a step stored. Filter on what the story's requests
   created (`{{claim}}`), so the result is about this run, not the whole table.
+- **Since the time mark:** when rows or objects can't be filtered on what the story created (a fingerprint, a
+  generated key), filter on a time column instead, from the story's ```` ```timemark ```` (`{{start}}`, seconds
+  since 1970). `to_timestamp(…)` turns it into a timestamp, in PostgreSQL and in DuckDB alike:
+
+  ```sql
+  -- @database smarty
+  select claim_number, status, last_modified_at from claims.claims
+  where last_modified_at > to_timestamp({{start}})
+  ```
+
+  ```sql
+  -- @bucket docs = mock-smarty/claim-documents
+  select key, size, last_modified from docs where last_modified > to_timestamp({{start}})
+  ```
+
+  `to_timestamp` returns a timestamp with a time zone, exact against `timestamptz` columns and the bucket's
+  `last_modified`. Against a PostgreSQL `timestamp` (without time zone) it is converted to the session's time
+  zone first: right when the application writes UTC; if it writes local time, use
+  `to_timestamp({{start}}) at time zone '<the application's zone>'`, e.g. `'Europe/Vienna'`.
 - **One row expected** (filtered by a unique value, `limit 1`, an aggregate without `group by`): add
   `-- @view first`, so it reads as a record, not as a one-line table.
 - Order newest first (`order by created_at desc`, `order by id desc`) when looking at what just happened.
