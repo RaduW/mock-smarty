@@ -1,8 +1,13 @@
-# Helping in Vivarium: changing what the window shows
+# Helping in Vivarium: changing what the window shows, and the file being looked at
 
 The user works in Vivarium and asks for a change to what they see, e.g. "add a filter that shows DB events
-for table claim", "hide the log lines in the story's second events block", "add a column with the status".
-You make the change **in files**, and Vivarium shows it at once.
+for table claim", "hide the log lines in the story's second events block", "add a column with the status",
+"make this query also return the status", "add a request that approves the claim". You make the change **in
+files**, and Vivarium shows it at once.
+
+Two kinds of requests:
+- **The file the user is looking at** (a query, a request or Kafka file, a story, a note): the next section.
+- **An event view** (an Events panel's filters, view and columns, or a story's events block): sections 1 to 4.
 
 ## The window on disk
 
@@ -38,6 +43,37 @@ Vivarium takes the change in like one made by the user:
 
 `$VIVARIUM_WINDOW` and `$VIVARIUM_URL` are set in Vivarium's AI Assistant panel. Elsewhere, use the defaults:
 `~/.vivarium/window` and `http://127.0.0.1:8090`.
+
+## The file the user is looking at
+
+"This query", "this file", "here", or a request that only fits one kind of file means the file of the panel the
+user worked in last:
+
+1. `lastPanel.id` in `window.json` → that panel in `layout.json` (`layout.panels[<id>]`) → its `params.file`, the
+   file's name in `current.study/`.
+2. The panel's `contentComponent` says what it is, and which reference has the format:
+
+   | `contentComponent` | File | Format |
+   |---|---|---|
+   | `query` | `.sql` | [queries.md](queries.md) |
+   | `requests` | `.http` (also `http-client.env.json`, the environments) | [http-files.md](http-files.md) |
+   | `kafka` | `.kafka` | [kafka-files.md](kafka-files.md) |
+   | `story` | `.story.md` | [story.md](story.md) and the reference of each block |
+   | `notes` | `.md` | plain markdown (```` ```mermaid ```` blocks are drawn) |
+   | `events` | (none: an event view) | sections 1 to 4 below |
+
+3. **When it isn't clear:** `lastPanel` has no `file` (e.g. the Studies panel), the request names another kind of
+   file than `lastPanel`'s ("this query" while `lastPanel` is a story), or several open panels would fit. Then ask
+   with **AskUserQuestion**, one option per open panel that has a fitting file, by its `title` (and file name).
+4. **Edit that file only,** in place, keeping what the request doesn't touch: the other requests of a `.http` file,
+   the `-- @database` and other `--` directives of a `.sql` file, `{{variables}}`, a story's other sections and
+   its fence lines (with `height=`). A new file only when asked ("add a query file for …"): it appears in the
+   study, but opens in a panel only when the user opens it from the Studies panel.
+5. **A story or note in edit mode** keeps what its editor holds: Vivarium shows your change once the user is
+   back in read mode. Say so when you change a story or note.
+
+Then check (section 4: `check_study.py` covers stories, request, Kafka and query files) and tell the user what
+you changed.
 
 ## 1. Find the event views
 
