@@ -1,7 +1,7 @@
 ---
 name: vivarium-study
 description: >-
-  Creates Vivarium studies that let a person explore a running system: a story that triggers the behaviour (HTTP requests, Kafka messages) and shows its effects (events, database rows, bucket objects), plus request files, queries and notes. Use when the user asks for a study, a story or a walkthrough in Vivarium of a merge or pull request, a ticket, a feature, a flow, or system tests ("create a study for MR 1234", "a study to explore feature X", "turn the system tests into studies").
+  Creates Vivarium studies that let a person explore a running system: a story that triggers the behaviour (HTTP requests, Kafka messages) and shows its effects (events, database rows, bucket objects), plus request files, queries and notes. Use when the user asks for a study, a story or a walkthrough in Vivarium of a merge or pull request, a ticket, a feature, a flow, or system tests ("create a study for MR 1234", "a study to explore feature X", "turn the system tests into studies"). Also use when the user asks to change what Vivarium's window shows: the filters, view or columns of an Events panel or of a story's events block ("add a filter that shows DB events for table x", "hide the log lines").
 ---
 
 # Creating Vivarium studies
@@ -29,6 +29,7 @@ need them:
 | [references/queries.md](references/queries.md) | `.sql` files, ```` ```sql ```` blocks (PostgreSQL, bucket listings) |
 | [references/environment.md](references/environment.md) | finding ports, Mycelium's sources, Vivarium's databases and buckets |
 | [references/sources.md](references/sources.md) | reading an MR/PR, a ticket, a feature, system tests |
+| [references/assistant.md](references/assistant.md) | **changing the open window** (an Events panel's or a story block's filters): read this alone for such requests |
 | [examples/](examples/) | a complete study to model yours on |
 
 ## Workflow

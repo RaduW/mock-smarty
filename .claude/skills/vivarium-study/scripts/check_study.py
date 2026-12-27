@@ -302,7 +302,8 @@ def check(directory: Path, vivarium: str | None) -> Report:
                     report.error(LAYOUT, '"version" must be 1')
                 if "files" in layout:
                     report.error(LAYOUT, '"files" doesn\'t belong here: files are next to layout.json')
-                if "layout" in layout:
+                # the window on disk (references/assistant.md) is Vivarium's, with its layout: expected there
+                if "layout" in layout and directory.name != "current.study":
                     report.warn(
                         LAYOUT, '"layout" is Vivarium\'s own format: leave it out, Vivarium builds the default layout'
                     )
